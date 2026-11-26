@@ -59,6 +59,8 @@ describe('readMigrationFiles', () => {
       '001_create_locations.sql',
       '002_create_datasets.sql',
       '003_add_coordinate_source_to_locations.sql',
+      '004_allow_satellite_derived_datasets.sql',
+      '005_create_climate_observations.sql',
     ]);
   });
 });
