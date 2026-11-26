@@ -135,6 +135,11 @@ current year and reading the last real value is the one method that stays correc
 - Cost of ingestion: 42 locations x 1 request each is about 1-2 minutes. The seed locations fall into **33 unique grid
   cells** (the 9 shared cells are the state or country rows that reuse a capital, such as Ahmedabad and Gujarat), so
   33 requests would be enough. [computed from the verified cell edges; the cell-centre formula is **assumed**]
+  **Update 2026-11-26 (W3D2):** the real run made 42 requests in 73 s with no 429 and no retry. It also confirmed the
+  shared cell: Ahmedabad and Gujarat are identical in all 550 months, Ahmedabad and Mumbai differ in all 550. [measured]
+  We kept one request per location, since 33 vs 42 saves 9 requests and depends on the assumed formula.
+- **The latest month moves.** 2026-11-25: weather to September. 2026-11-26: weather to **October**, solar still July.
+  [measured] This is why the code reads the latest real month from the data (section 5.1).
 - NASA asks that you not request finer than the native resolution, because that returns the same data repeatedly. [docs]
 - A bulk alternative exists: the AWS Open Data registry copy of POWER (monthly). Not needed for 33 requests.
 

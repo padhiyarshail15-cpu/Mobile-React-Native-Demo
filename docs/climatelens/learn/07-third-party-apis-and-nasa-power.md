@@ -18,15 +18,17 @@ Rule: **write down which statements you read and which you measured.** The spike
 ## Four things that would have caused silent wrong numbers
 
 1. **A "13th month".** The monthly data uses keys like `202013`. That is not a month: it is the yearly value. If code
-   loops over every key and averages them, it averages 13 numbers: the yearly value gets mixed in on top of the twelve
-   months it already summarises.
+   loops over every key and splits it into a year and a month, `202013` becomes "month 13". JavaScript's
+   `new Date(2020, 12, 1)` reads that as **January 2021**, so the annual value would silently land on the wrong month,
+   and SQL would reject a date like `2020-13-01`. Averaging all 13 keys is also wrong for rain and any total. (For
+   temperature the average happens to be harmless, because the annual value equals the mean of the months.)
 2. **`-999` means "no data".** It sits among normal numbers. Averaging `-999` into a year gives a very wrong, very
    plausible-looking result. We store missing as `NULL`, never `0`, because 0 is a real answer (no rain).
 3. **Units hide a multiplication.** Rain is **mm per day**. A yearly total is the sum over months of
    `mm/day x days in that month`, not the annual key.
-4. **The current year is unfinished.** 2026 has data for January to September only. Comparing a 9-month average with a
-   12-month baseline is unfair, because it leaves out the cooler months. Fixing this is a product decision, not a code
-   trick.
+4. **The current year is unfinished.** 2026 only has part of the year (on 26 Nov 2026: January to October for weather,
+   January to July for solar, and the cut-off moves every month). Comparing a part-year average with a 12-month
+   baseline is unfair, because it leaves out other seasons. Fixing this is a product decision, not a code trick.
 
 ## Fixtures: real responses, saved once
 

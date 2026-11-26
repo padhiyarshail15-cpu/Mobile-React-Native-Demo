@@ -12,16 +12,17 @@ cp apps/api/.env.example apps/api/.env   # optional; defaults work without it
 
 Run from the repository root, or prefix with `yarn workspace api`:
 
-| Command                        | Purpose                                              |
-| ------------------------------ | ---------------------------------------------------- |
-| `yarn workspace api dev`       | Start with watch mode on `PORT` (default 4000)       |
-| `yarn workspace api build`     | Compile to `dist/` (tests excluded)                  |
-| `yarn workspace api start`     | Run the compiled server                              |
-| `yarn workspace api migrate`   | Apply new SQL files from `migrations/`               |
-| `yarn workspace api seed`      | Insert or update the seed locations (safe to re-run) |
-| `yarn workspace api test`      | Run Jest tests (no database needed)                  |
-| `yarn workspace api typecheck` | Type-check without emitting                          |
-| `yarn workspace api lint`      | Lint with the shared ESLint config                   |
+| Command                        | Purpose                                                                           |
+| ------------------------------ | --------------------------------------------------------------------------------- |
+| `yarn workspace api dev`       | Start with watch mode on `PORT` (default 4000)                                    |
+| `yarn workspace api build`     | Compile to `dist/` (tests excluded)                                               |
+| `yarn workspace api start`     | Run the compiled server                                                           |
+| `yarn workspace api migrate`   | Apply new SQL files from `migrations/`                                            |
+| `yarn workspace api seed`      | Insert or update the seed locations (safe to re-run)                              |
+| `yarn workspace api ingest`    | Fetch NASA POWER for every location and store the monthly values (safe to re-run) |
+| `yarn workspace api test`      | Run Jest tests (no database needed)                                               |
+| `yarn workspace api typecheck` | Type-check without emitting                                                       |
+| `yarn workspace api lint`      | Lint with the shared ESLint config                                                |
 
 ## Endpoints
 
@@ -49,6 +50,19 @@ Plain SQL migrations live in [migrations/](./migrations), named `001_snake_case.
 
 `yarn workspace api seed` upserts the ~40 locations in [seeds/locations.ts](./src/database/seeds/locations.ts); run it after `migrate`.
 
+### Climate data (NASA POWER)
+
+`yarn workspace api ingest` downloads monthly values for temperature, rainfall, humidity, wind and solar for every supported location (about 75 seconds for 42 places, one request at a time) and stores them in `climate_observations` (about 114,000 rows, 18 MB). It is safe to run again at any time: rows are updated in place, never duplicated, and each location is saved in one transaction. Run it monthly to pick up new months and NASA's revisions.
+
+| Command                                           | Effect                                                                       |
+| ------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `yarn workspace api ingest`                       | every supported location                                                     |
+| `yarn workspace api ingest --only=Ahmedabad,Pune` | only these places (case-insensitive)                                         |
+| `yarn workspace api ingest --dry-run`             | fetch and check everything, write nothing                                    |
+| `yarn workspace api ingest --resume`              | skip places already ingested in the last 12 hours (after an interrupted run) |
+
+How it asks NASA for data, and why, is in [docs/climatelens/NASA_POWER_SPIKE.md](../../docs/climatelens/NASA_POWER_SPIKE.md). The short version: the end year is always the **current year** (never a fixed one), the latest real month is read from the data per variable, missing values (`-999`) are stored as `NULL` and never as 0, the `YYYY13` annual keys are skipped, and a unit that differs from the expected one stops the run. The run also stops early on a systemic problem (unit or format change, or persistent rate limiting) instead of repeating it for every place; the exit code is 1 when anything failed.
+
 ### Real-database tests
 
 `yarn workspace api test` uses fakes and needs no database. The SQL itself is tested against a seeded database with read-only queries; these tests are skipped unless you opt in:
@@ -60,6 +74,8 @@ cd apps/api && TEST_DATABASE_URL="$(grep '^DATABASE_URL=' .env | cut -d= -f2-)" 
 ## Code layout
 
 `src/modules/locations/`: `routes` (HTTP + validation) → `service` (rules) → `repository` (SQL). `src/server.ts` is the only place real dependencies are created.
+
+`src/providers/nasa-power/`: `client.ts` (HTTP: throttle, retries, current-year end), `schema.ts` (Zod check of NASA's response), `normalise.ts` (clean monthly rows), `datasets.ts` (what we ask for and how each variable is labelled), `fixtures/` (real saved responses; tests never call NASA). `src/modules/climate-data/`: the repository (SQL) and `ingestClimate.ts` (the orchestration behind `yarn ingest`).
 
 Environment variables are validated at startup in [env.ts](./src/config/env.ts). Invalid values stop the server with a clear message. See [.env.example](./.env.example) for the full list.
 
