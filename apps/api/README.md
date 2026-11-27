@@ -35,6 +35,10 @@ Success: `{ "data": ..., "meta": ... }`. Failure: `{ "error": { "code", "message
 | `GET /api/v1/locations/popular`                        | Popular locations (max 20)                                                                                                                                                            |
 | `GET /api/v1/locations/nearest?lat=&lon=`              | Nearest city or district within 150 km (haversine), with `distanceKm`                                                                                                                 |
 | `GET /api/v1/locations/:locationId`                    | One location                                                                                                                                                                          |
+| `GET /api/v1/climate/summary?locationId=`              | Home-screen numbers: the 1991–2020 baseline, the current period and its anomaly for each variable, one temperature sentence, and where each number came from                          |
+| `GET /api/v1/climate/indicators?locationId=`           | The same plus the last complete year (highest/lowest month, range) and a trend per decade                                                                                             |
+
+`/climate/*` answers are computed from the stored months on every request (about 2,750 rows per place). The current year is compared with the **same months** of the baseline and labelled, e.g. "Jan–Oct 2026". Each variable has its own latest month (solar lags by about four months). A variable with no data, or whose baseline has a gap, returns `available: false` with a `reason` and no numbers. Rain is a total in mm, not mm/day.
 
 Error codes: `VALIDATION_ERROR` (400, with per-field `details`), `NOT_FOUND` (404 unknown route), `LOCATION_NOT_FOUND` (404), `NO_SUPPORTED_LOCATION` (404, nothing within 150 km), `BAD_REQUEST` (400, e.g. malformed JSON), `INTERNAL_ERROR` (500, details are logged, never returned).
 
@@ -74,6 +78,8 @@ cd apps/api && TEST_DATABASE_URL="$(grep '^DATABASE_URL=' .env | cut -d= -f2-)" 
 ## Code layout
 
 `src/modules/locations/`: `routes` (HTTP + validation) → `service` (rules) → `repository` (SQL). `src/server.ts` is the only place real dependencies are created.
+
+`src/modules/climate-analysis/`: `analysis.ts` (pure maths: baseline, anomaly, year-to-date, trend), `insight.ts` (the sentence), `indicators.ts` (assembles numbers + provenance), `climate-analysis.repository.ts` (SQL) → `service` → `routes`.
 
 `src/providers/nasa-power/`: `client.ts` (HTTP: throttle, retries, current-year end), `schema.ts` (Zod check of NASA's response), `normalise.ts` (clean monthly rows), `datasets.ts` (what we ask for and how each variable is labelled), `fixtures/` (real saved responses; tests never call NASA). `src/modules/climate-data/`: the repository (SQL) and `ingestClimate.ts` (the orchestration behind `yarn ingest`).
 
