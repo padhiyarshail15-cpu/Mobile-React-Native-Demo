@@ -1,6 +1,6 @@
 import { StyleSheet } from 'react-native';
 
-import { colors } from '../../theme';
+import { colors, fonts } from '../../theme';
 
 export function useStyles() {
   return {
@@ -13,7 +13,7 @@ export function useStyles() {
         borderColor: 'transparent',
       },
       label: {
-        fontWeight: '600',
+        fontFamily: fonts.semibold,
       },
       pressed: {
         opacity: 0.8,

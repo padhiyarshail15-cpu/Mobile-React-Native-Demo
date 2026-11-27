@@ -31,11 +31,19 @@ export const radius = {
   pill: 999,
 } as const;
 
+// The names are the fonts' PostScript names, which are also their file names (assets/fonts in apps/mobile).
+// Android ignores fontWeight for custom fonts, so each weight is its own family.
+// If a font is missing, React Native falls back to the system font.
+export const fonts = {
+  regular: 'Inter-Regular',
+  semibold: 'Inter-SemiBold',
+} as const;
+
 export const typography = {
-  title: { fontSize: 24, lineHeight: 28, fontWeight: '600' },
-  heading: { fontSize: 18, lineHeight: 24, fontWeight: '600' },
-  body: { fontSize: 14, lineHeight: 20, fontWeight: '400' },
-  caption: { fontSize: 12, lineHeight: 16, fontWeight: '400' },
+  title: { fontSize: 24, lineHeight: 28, fontFamily: fonts.semibold },
+  heading: { fontSize: 18, lineHeight: 24, fontFamily: fonts.semibold },
+  body: { fontSize: 14, lineHeight: 20, fontFamily: fonts.regular },
+  caption: { fontSize: 12, lineHeight: 16, fontFamily: fonts.regular },
 } as const;
 
 export type TypographyVariant = keyof typeof typography;

@@ -1,6 +1,6 @@
 import { StyleSheet } from 'react-native';
 
-import { radius, spacing } from '@repo/ui';
+import { fonts, radius, spacing } from '@repo/ui';
 
 export function useStyles() {
   return StyleSheet.create({
@@ -12,7 +12,7 @@ export function useStyles() {
     },
     label: {
       color: '#92400E',
-      fontWeight: '700',
+      fontFamily: fonts.semibold,
     },
     message: {
       color: '#92400E',
