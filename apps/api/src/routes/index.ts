@@ -1,13 +1,19 @@
 import { Router } from 'express';
 
+import { createClimateRouter } from '../modules/climate-analysis/climate-analysis.routes';
+import type { ClimateAnalysisService } from '../modules/climate-analysis/climate-analysis.service';
 import { createLocationsRouter } from '../modules/locations/locations.routes';
 import type { LocationsService } from '../modules/locations/locations.service';
 
 export interface ApiDependencies {
   locations: LocationsService;
+  climate: ClimateAnalysisService;
 }
 
-export function createApiRouter({ locations }: ApiDependencies): Router {
+export function createApiRouter({
+  locations,
+  climate,
+}: ApiDependencies): Router {
   const router = Router();
 
   router.get('/health', (_req, res) => {
@@ -18,6 +24,7 @@ export function createApiRouter({ locations }: ApiDependencies): Router {
   });
 
   router.use('/locations', createLocationsRouter(locations));
+  router.use('/climate', createClimateRouter(climate));
 
   return router;
 }

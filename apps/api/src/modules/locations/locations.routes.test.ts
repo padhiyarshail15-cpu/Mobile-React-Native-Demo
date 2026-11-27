@@ -41,6 +41,7 @@ function setup() {
     corsOrigins: [],
     logger: createLogger('silent'),
     locations: createLocationsService(repository),
+    climate: { indicators: jest.fn(), summary: jest.fn() },
   });
   return { repository, app };
 }
