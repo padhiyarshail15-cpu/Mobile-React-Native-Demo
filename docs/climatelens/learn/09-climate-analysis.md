@@ -89,6 +89,61 @@ harder to test and to explain. If a place ever needs a million rows, revisit.
 - `numeric` comes back from `pg` as a string, so values are converted with `Number()`. A real `0` stays `0`; only SQL
   `NULL` becomes `null`.
 
+## 9. How the two endpoints work, end to end
+
+```
+ Mobile app                       API (Express)                                Supabase Postgres
+ ──────────                       ─────────────                                ─────────────────
+ useClimateSummaryQuery(id)
+ └─ GET /climate/summary?locationId=1 ─▶ routes     validate locationId (Zod)
+                                          │
+                                          ▼
+                                         service    findLocation(id) ────────▶ locations  (only `supported` places)
+                                          │              │ not found
+                                          │              └──▶ 404 LOCATION_NOT_FOUND
+                                          │
+                                          │  then three queries at the same time (Promise.all):
+                                          ├─ listDatasets() ─────────────────▶ datasets               unit, source, licence
+                                          ├─ monthlyObservations(id) ────────▶ climate_observations   every month, 1981 → now
+                                          └─ retrievalInfo(id) ──────────────▶ climate_observations   when we downloaded it, version
+                                          ▼
+                                         indicators.ts  buildIndicators()  (pure maths, no database)
+                                          │   per variable:
+                                          │   ├─ baseline   = mean of the 1991–2020 annual values
+                                          │   ├─ current    = this year's real months vs the SAME months of the baseline
+                                          │   ├─ anomaly    = current − baseline
+                                          │   ├─ lastCompleteYear + highest / lowest month
+                                          │   ├─ trend      = straight-line fit, per decade
+                                          │   └─ provenance = source, resolution, limitations, licence
+                                          ▼
+                                         insight.ts     one template sentence about temperature
+                                          │
+                                          ▼
+                                         /summary only: toSummary() drops lastCompleteYear and trend
+                                          │
+ ◀── { data: { location, baseline, variables, insight }, meta } ┘
+ │
+ ▼
+ formatMetric / formatAnomaly    the ONLY place numbers are rounded (the API sends six decimals)
+ │
+ ▼
+ ClimateCard · tiles · insight · source lines
+```
+
+|                  | `/climate/summary`            | `/climate/indicators`                           |
+| ---------------- | ----------------------------- | ----------------------------------------------- |
+| Used by          | Home                          | Location Details (Overview · History · Metrics) |
+| Per variable     | baseline, current, provenance | the same, plus `lastCompleteYear` and `trend`   |
+| Database queries | the same four                 | the same four                                   |
+
+The two endpoints share one code path (`load()` in `climate-analysis.service.ts`); `summary` only trims the result.
+
+Both read **stored** data. NASA is only called by `yarn workspace api ingest`, never while the app is in use:
+
+```
+ NASA POWER ──(ingest, monthly)──▶ climate_observations ──(every request)──▶ analysis ──▶ app
+```
+
 ## Try it
 
 ```

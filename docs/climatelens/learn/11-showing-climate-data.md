@@ -51,6 +51,21 @@ A native-stack screen (`LocationDetails`, param `locationId`) above the tabs, op
 The source panel (`SourceBadge`) shows who made the number, the variable and its unit, the period, the baseline, the
 grid-cell resolution, when we downloaded it, the limitations and the attribution NASA asks for.
 
+## Save (heart) and Share
+
+- **Save:** `features/locations/savedStore.ts` is a persisted Zustand store (`climatelens.saved-locations`), the same
+  pattern as recents. It keeps the whole `Location`, so a saved place can be selected again with no extra request. The
+  heart is `toggle(location)`: save if absent, remove if present, newest first. Home shows the saved places as chips
+  (`SavedPlaces`); tapping one makes it the selected place. It is device-only, because there are no accounts.
+- **Share:** `features/climate/share.ts` builds the message from the **server's insight sentence**, so the numbers
+  match the screen exactly, and adds the data source and kind (`Data: NASA POWER (Reanalysis), 0.5° latitude × 0.625°
+longitude grid cell.`). `Share.share({ message })` opens the system share sheet. With no insight or no source there
+  is nothing honest to share, so the button stays off. A failure to open the sheet is swallowed: the user cannot fix it.
+- **`IconButton`** (`packages/ui`) is an icon with a required accessible label, a 44 × 44 touch target and an on/off
+  state. The heart uses `Icon`'s new `solid` fill.
+- **Why the route carries the whole `Location`:** the heart must store a full place, and the screen can show the name
+  while the numbers load. The API's own `location` has no country or state, so it could not be saved.
+
 ## Testing with real responses
 
 `src/test-utils/fixtures/ahmedabad-*.json` are real API responses (30 Nov 2026). Tests mock only `climateService`, so
