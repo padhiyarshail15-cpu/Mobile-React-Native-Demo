@@ -54,4 +54,32 @@ describe('RootNavigator', () => {
 
     expect(screen.getByTestId('placeholder-title')).toHaveTextContent('Ask AI');
   });
+
+  it('opens Location details from Home and shows its tabs', async () => {
+    useSelectedLocationStore.setState({
+      selected: {
+        id: 1,
+        name: 'Ahmedabad',
+        level: 'city',
+        countryCode: 'IN',
+        admin1: 'Gujarat',
+        lat: 23.02,
+        lon: 72.57,
+        region: 'West India',
+        isPopular: true,
+        representativeNote: null,
+        coordinateSource: 'Seed data',
+      },
+    });
+    renderNavigation();
+
+    fireEvent.press(
+      await screen.findByRole('button', { name: 'Location details' })
+    );
+
+    expect(
+      await screen.findByRole('button', { name: 'Metrics' })
+    ).toBeOnTheScreen();
+    expect(getClimateIndicators).toHaveBeenCalledWith(1, expect.anything());
+  });
 });

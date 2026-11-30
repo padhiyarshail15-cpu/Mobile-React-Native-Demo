@@ -1,0 +1,198 @@
+import { Linking } from 'react-native';
+
+import { fireEvent, screen } from '@testing-library/react-native';
+
+import { ApiError } from '../src/api/errorMapper';
+import { getClimateIndicators } from '../src/features/climate/climateService';
+import LocationDetailsScreen, {
+  type LocationDetailsScreenProps,
+} from '../src/screens/LocationDetailsScreen';
+import {
+  ahmedabadIndicators,
+  withUnavailable,
+} from '../src/test-utils/climateFixtures';
+import { renderWithProviders } from '../src/test-utils/renderWithProviders';
+
+jest.mock(
+  'react-native-safe-area-context',
+  () => jest.requireActual('react-native-safe-area-context/jest/mock').default
+);
+
+jest.mock('../src/features/climate/climateService', () => ({
+  getClimateIndicators: jest.fn(),
+}));
+
+const mockedIndicators = getClimateIndicators as jest.MockedFunction<
+  typeof getClimateIndicators
+>;
+
+function renderDetails(locationId = 1) {
+  const route = {
+    key: 'LocationDetails',
+    name: 'LocationDetails',
+    params: { locationId },
+  } as LocationDetailsScreenProps['route'];
+  renderWithProviders(
+    <LocationDetailsScreen
+      route={route}
+      navigation={{} as LocationDetailsScreenProps['navigation']}
+    />
+  );
+}
+
+describe('LocationDetailsScreen', () => {
+  beforeEach(() => {
+    mockedIndicators.mockReset();
+    mockedIndicators.mockResolvedValue(ahmedabadIndicators);
+  });
+
+  it('asks the API for the location in the route', async () => {
+    renderDetails(7);
+
+    await screen.findByText('Ahmedabad');
+
+    expect(mockedIndicators).toHaveBeenCalledWith(7, expect.anything());
+  });
+
+  it('shows the loading state first', () => {
+    mockedIndicators.mockReturnValue(new Promise(() => {}));
+    renderDetails();
+
+    expect(screen.getByTestId('loading-state')).toBeOnTheScreen();
+  });
+
+  it('shows the error message and retries on press', async () => {
+    mockedIndicators.mockRejectedValueOnce(
+      new ApiError('not_found', 'Location not found', 404, 'LOCATION_NOT_FOUND')
+    );
+    renderDetails();
+
+    expect(await screen.findByText('Location not found')).toBeOnTheScreen();
+    fireEvent.press(screen.getByRole('button', { name: 'Retry' }));
+
+    expect(await screen.findByText('Ahmedabad')).toBeOnTheScreen();
+  });
+
+  describe('Overview tab', () => {
+    it('opens on Overview with the temperature, insight and four tiles', async () => {
+      renderDetails();
+
+      expect(await screen.findByText('29.4 °C')).toBeOnTheScreen();
+      expect(
+        screen.getByText(ahmedabadIndicators.insight as string)
+      ).toBeOnTheScreen();
+      expect(screen.getByText('644 mm')).toBeOnTheScreen();
+      expect(screen.getByText('−82 mm vs 1991–2020')).toBeOnTheScreen();
+      expect(screen.getByText('50%')).toBeOnTheScreen();
+      expect(screen.getByText('3.7 m/s')).toBeOnTheScreen();
+      expect(screen.getByText('5.8 kWh/m²/day')).toBeOnTheScreen();
+    });
+
+    it('shows Unavailable for a variable with no data, not a zero', async () => {
+      mockedIndicators.mockResolvedValue(
+        withUnavailable(ahmedabadIndicators, 'wind')
+      );
+      renderDetails();
+
+      await screen.findByText('Ahmedabad');
+
+      expect(screen.getByText('Unavailable')).toBeOnTheScreen();
+      expect(screen.queryByText('0 m/s')).toBeNull();
+    });
+  });
+
+  describe('History tab', () => {
+    async function openHistory() {
+      renderDetails();
+      fireEvent.press(await screen.findByRole('button', { name: 'History' }));
+    }
+
+    it('shows the last complete year against the baseline', async () => {
+      await openHistory();
+
+      expect(
+        screen.getByText('26.7 °C (−0.9 °C vs 1991–2020)')
+      ).toBeOnTheScreen();
+      expect(screen.getByText('Apr · 33.5 °C')).toBeOnTheScreen();
+      expect(screen.getByText('Jan · 19.6 °C')).toBeOnTheScreen();
+    });
+
+    it('shows the trend per decade and says how it was computed', async () => {
+      await openHistory();
+
+      expect(
+        screen.getByText('−0.13 °C per decade (1981–2025)')
+      ).toBeOnTheScreen();
+      expect(screen.getAllByText(/Straight-line fit/).length).toBeGreaterThan(
+        0
+      );
+    });
+
+    it('says so when a variable has no data', async () => {
+      mockedIndicators.mockResolvedValue(
+        withUnavailable(ahmedabadIndicators, 'solar', 'baseline_incomplete')
+      );
+      await openHistory();
+
+      expect(
+        screen.getByText(
+          'The 1991–2020 baseline needs every year complete, and some are missing here.'
+        )
+      ).toBeOnTheScreen();
+    });
+  });
+
+  describe('Metrics tab', () => {
+    async function openMetrics() {
+      renderDetails();
+      fireEvent.press(await screen.findByRole('button', { name: 'Metrics' }));
+    }
+
+    it('shows current, baseline and data range for each variable', async () => {
+      await openMetrics();
+
+      // One row in the numbers card and one in the source panel, for each of the 5 variables.
+      expect(screen.getAllByText('Baseline').length).toBe(10);
+      expect(screen.getByText('27.7 °C (1991–2020)')).toBeOnTheScreen();
+      expect(screen.getByText('29.4 °C, anomaly +0.8 °C')).toBeOnTheScreen();
+      // Once in the numbers card and once in the source panel.
+      expect(screen.getAllByText('Jan 1981 – Oct 2026').length).toBe(8);
+      // Solar starts in 1984 and ends in July.
+      expect(screen.getAllByText('Jan 1984 – Jul 2026').length).toBe(2);
+    });
+
+    it('shows a source panel with type, resolution, retrieval date and limitations', async () => {
+      await openMetrics();
+
+      expect(
+        screen.getByLabelText('Source for Source · Temperature')
+      ).toBeOnTheScreen();
+      expect(screen.getAllByText('NASA POWER · Reanalysis').length).toBe(4);
+      expect(
+        screen.getByText('NASA POWER · Satellite-derived')
+      ).toBeOnTheScreen();
+      expect(screen.getAllByText('26 Nov 2026 · API v2.10.1').length).toBe(5);
+      expect(screen.getAllByText('1° × 1° grid cell').length).toBe(1);
+      expect(
+        screen.getAllByText(
+          '• Each value is an average over a grid cell, not a reading at a point.'
+        ).length
+      ).toBeGreaterThan(0);
+    });
+
+    it('opens the documentation link in the browser', async () => {
+      const openURL = jest
+        .spyOn(Linking, 'openURL')
+        .mockResolvedValue(undefined);
+      await openMetrics();
+
+      fireEvent.press(
+        screen.getAllByRole('button', { name: 'Open source documentation' })[0]
+      );
+
+      expect(openURL).toHaveBeenCalledWith(
+        'https://power.larc.nasa.gov/docs/services/api/temporal/monthly/'
+      );
+    });
+  });
+});
