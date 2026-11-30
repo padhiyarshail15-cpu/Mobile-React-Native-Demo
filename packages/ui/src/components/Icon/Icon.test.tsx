@@ -45,6 +45,15 @@ describe('Icon', () => {
     });
   });
 
+  it('fills the icon solid when asked, for a saved heart', () => {
+    render(<Icon icon={FakeGlyph} color={colors.primary} active solid />);
+
+    expect(propsOf()).toMatchObject({
+      fill: colors.primary,
+      fillOpacity: 1,
+    });
+  });
+
   it('is hidden from screen readers, because the parent carries the name', () => {
     render(<Icon icon={FakeGlyph} />);
 

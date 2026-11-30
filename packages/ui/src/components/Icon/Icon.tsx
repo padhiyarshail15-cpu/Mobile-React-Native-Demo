@@ -22,6 +22,8 @@ export interface IconProps {
   color?: string;
   // Outline when inactive, tinted fill when active.
   active?: boolean;
+  // With `active`: a solid fill instead of a tint (a saved heart).
+  solid?: boolean;
 }
 
 // Icons are decoration: the button or tab that holds them carries the accessible name.
@@ -30,6 +32,7 @@ export function Icon({
   size = 20,
   color = colors.text,
   active = false,
+  solid = false,
 }: IconProps) {
   return (
     <View
@@ -41,7 +44,7 @@ export function Icon({
         color={color}
         strokeWidth={2}
         fill={active ? color : 'none'}
-        fillOpacity={active ? 0.2 : undefined}
+        fillOpacity={active ? (solid ? 1 : 0.2) : undefined}
       />
     </View>
   );
