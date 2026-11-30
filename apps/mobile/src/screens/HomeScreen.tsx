@@ -1,53 +1,49 @@
 import { ScrollView, View } from 'react-native';
 
 import type { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
+import type { CompositeScreenProps } from '@react-navigation/native';
+import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import {
   Card,
   Chip,
   DataUnavailable,
+  EmptyState,
   ErrorState,
   Header,
   LoadingState,
   Text,
-  colors,
 } from '@repo/ui';
-import { ClimateCard } from '~/features/home/components/ClimateCard';
-import { MetricTile } from '~/features/home/components/MetricTile';
+import { ClimateCard } from '~/features/climate/components/ClimateCard';
+import { VariableTile } from '~/features/climate/components/VariableTile';
+import { sourceLines, unavailableMessage } from '~/features/climate/present';
+import { useClimateSummaryQuery } from '~/features/climate/queries';
+import type { ClimateSummary } from '~/features/climate/types';
 import { QuickActions } from '~/features/home/components/QuickActions';
-import { SampleBanner } from '~/features/home/components/SampleBanner';
-import { formatMetric } from '~/features/home/format';
-import type { HomeClimate } from '~/features/home/types';
-import { useHomeClimate } from '~/features/home/useHomeClimate';
 import { formatPlace } from '~/features/locations/format';
 import { useSelectedLocationStore } from '~/features/locations/selectedLocationStore';
 import { LOCATION_LEVEL_LABELS } from '~/features/locations/types';
-import type { MainTabParamList } from '~/navigation/types';
+import type { MainTabParamList, RootStackParamList } from '~/navigation/types';
 
 import { useStyles } from './HomeScreen.styles';
 
-export type HomeScreenProps = BottomTabScreenProps<MainTabParamList, 'Home'>;
+export type HomeScreenProps = CompositeScreenProps<
+  BottomTabScreenProps<MainTabParamList, 'Home'>,
+  NativeStackScreenProps<RootStackParamList>
+>;
 
 export default function HomeScreen({ navigation }: HomeScreenProps) {
   const styles = useStyles();
-  const { state, retry } = useHomeClimate();
   const selected = useSelectedLocationStore(store => store.selected);
-
-  // Until the user picks a place, Home shows its default (the sample place).
-  let subtitle = 'Default location';
-  if (selected) {
-    subtitle = formatPlace(selected);
-  } else if (state.status === 'ready') {
-    subtitle = `${state.data.location.name}, ${state.data.location.country}`;
-  }
+  const summary = useClimateSummaryQuery(selected?.id ?? null);
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
       <ScrollView contentContainerStyle={styles.content}>
         <Header
           title="ClimateLens"
-          subtitle={subtitle}
+          subtitle={selected ? formatPlace(selected) : 'No location selected'}
           right={
             <Chip
               label="Change"
@@ -68,16 +64,37 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
           </Text>
         ) : null}
 
-        {state.status === 'loading' ? <LoadingState /> : null}
-
-        {state.status === 'error' ? (
-          <ErrorState message={state.message} onRetry={retry} />
+        {selected === null ? (
+          <EmptyState
+            title="Choose a location"
+            message="Pick a place to see how its climate compares with 1991–2020."
+            action={{
+              label: 'Explore locations',
+              onPress: () => navigation.navigate('Explore'),
+            }}
+          />
         ) : null}
 
-        {state.status === 'ready' ? (
+        {selected && summary.isPending ? <LoadingState /> : null}
+
+        {selected && summary.isError ? (
+          <ErrorState
+            message={summary.error.message}
+            onRetry={() => {
+              summary.refetch();
+            }}
+          />
+        ) : null}
+
+        {selected && summary.data ? (
           <HomeContent
-            data={state.data}
+            data={summary.data}
             onAskAi={() => navigation.navigate('AskAi')}
+            onOpenDetails={() =>
+              navigation.navigate('LocationDetails', {
+                locationId: selected.id,
+              })
+            }
           />
         ) : null}
       </ScrollView>
@@ -86,38 +103,37 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
 }
 
 type HomeContentProps = {
-  data: HomeClimate;
+  data: ClimateSummary;
   onAskAi: () => void;
+  onOpenDetails: () => void;
 };
 
-function HomeContent({ data, onAskAi }: HomeContentProps) {
+function HomeContent({ data, onAskAi, onOpenDetails }: HomeContentProps) {
   const styles = useStyles();
+  const { variables, baseline } = data;
+  const temperature = variables.temperature;
+
   return (
     <View style={styles.section}>
-      {data.isSample ? <SampleBanner /> : null}
-
-      {data.annualMeanTempC === null ? (
-        <DataUnavailable />
+      {temperature.available && temperature.current ? (
+        <ClimateCard temperature={temperature} baseline={baseline.period} />
       ) : (
-        <ClimateCard data={data} />
+        <DataUnavailable
+          title="Temperature not available"
+          message={unavailableMessage(temperature)}
+        />
       )}
 
       <View style={styles.tiles}>
-        <MetricTile
-          label="Humidity"
-          value={formatMetric(data.humidityPct, 0, '%')}
-          color={colors.humidity}
+        <VariableTile
+          variable={variables.humidity}
+          baseline={baseline.period}
         />
-        <MetricTile
-          label="Annual rain"
-          value={formatMetric(data.annualRainMm, 0, 'mm')}
-          color={colors.precipitation}
+        <VariableTile
+          variable={variables.precipitation}
+          baseline={baseline.period}
         />
-        <MetricTile
-          label="Solar (kWh/m²/d)"
-          value={formatMetric(data.solarKwhM2Day, 1, '')}
-          color={colors.solar}
-        />
+        <VariableTile variable={variables.solar} baseline={baseline.period} />
       </View>
 
       <Card style={styles.insight}>
@@ -127,11 +143,13 @@ function HomeContent({ data, onAskAi }: HomeContentProps) {
         </Text>
       </Card>
 
-      <QuickActions onAskAi={onAskAi} />
+      <QuickActions onAskAi={onAskAi} onOpenDetails={onOpenDetails} />
 
-      <Text variant="caption" muted>
-        {`Source: ${data.source.name} (${data.source.dataType}) · ~${data.source.resolutionKm} km grid · Baseline ${data.baseline} · Current year ${data.currentYear}`}
-      </Text>
+      {sourceLines(data).map(line => (
+        <Text key={line} variant="caption" muted>
+          {line}
+        </Text>
+      ))}
     </View>
   );
 }

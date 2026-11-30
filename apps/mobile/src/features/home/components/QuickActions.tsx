@@ -14,10 +14,11 @@ import { useStyles } from './QuickActions.styles';
 
 type QuickActionsProps = {
   onAskAi: () => void;
+  onOpenDetails: () => void;
 };
 
-// Only Ask AI is wired now. The rest arrive in later weeks.
-export function QuickActions({ onAskAi }: QuickActionsProps) {
+// Ask AI and Location details are wired. The rest arrive in later weeks.
+export function QuickActions({ onAskAi, onOpenDetails }: QuickActionsProps) {
   const styles = useStyles();
   return (
     <View style={styles.container}>
@@ -32,8 +33,8 @@ export function QuickActions({ onAskAi }: QuickActionsProps) {
         <Chip
           label="Location details"
           icon={MapPin}
-          disabled
-          accessibilityHint="Coming in Week 3"
+          onPress={onOpenDetails}
+          accessibilityHint="Opens the climate details for this location"
         />
         <Chip
           label="History"
