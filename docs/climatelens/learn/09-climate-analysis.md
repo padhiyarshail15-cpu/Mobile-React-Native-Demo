@@ -59,6 +59,15 @@ A fixed template with computed numbers:
 - It never says why, and never predicts. For a state or district it says "the representative point for Gujarat".
 - It rounds halves up on purpose: `27.65.toFixed(1)` gives `27.6` because 27.65 is stored as 27.6499…, which would look
   wrong next to 26.7 and −0.9.
+- It works from the full-precision numbers, not from the rounded ones the screen shows (see "Round once" below).
+
+## Round once
+
+The API used to round every number to 2 decimals, and the app then rounded again for display. Two roundings can
+disagree with one: the wind baseline is 3.54525, which the API sent as 3.55 and the app showed as **3.6**; the true value
+shows as **3.5**. The W3D5 spot-check found this. Now the API sends six decimals (`roundForApi`, which only removes
+float noise such as 3.5452500000000007) and the app rounds once, when it draws the number. The same applies to the
+insight sentence. Rule: **only the last step before the user's eyes rounds.**
 
 ## 6. Provenance
 
