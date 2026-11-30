@@ -11,6 +11,7 @@ export function useStyles() {
     content: {
       padding: spacing.lg,
       paddingBottom: spacing.xxl,
+      gap: spacing.md,
     },
     section: {
       gap: spacing.lg,

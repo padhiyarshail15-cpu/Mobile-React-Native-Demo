@@ -21,7 +21,9 @@ import { sourceLines, unavailableMessage } from '~/features/climate/present';
 import { useClimateSummaryQuery } from '~/features/climate/queries';
 import type { ClimateSummary } from '~/features/climate/types';
 import { QuickActions } from '~/features/home/components/QuickActions';
+import { SavedPlaces } from '~/features/locations/components/SavedPlaces';
 import { formatPlace } from '~/features/locations/format';
+import { useSavedStore } from '~/features/locations/savedStore';
 import { useSelectedLocationStore } from '~/features/locations/selectedLocationStore';
 import { LOCATION_LEVEL_LABELS } from '~/features/locations/types';
 import type { MainTabParamList, RootStackParamList } from '~/navigation/types';
@@ -36,6 +38,8 @@ export type HomeScreenProps = CompositeScreenProps<
 export default function HomeScreen({ navigation }: HomeScreenProps) {
   const styles = useStyles();
   const selected = useSelectedLocationStore(store => store.selected);
+  const select = useSelectedLocationStore(store => store.select);
+  const saved = useSavedStore(store => store.saved);
   const summary = useClimateSummaryQuery(selected?.id ?? null);
 
   return (
@@ -64,6 +68,12 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
           </Text>
         ) : null}
 
+        <SavedPlaces
+          places={saved}
+          selectedId={selected?.id ?? null}
+          onSelect={select}
+        />
+
         {selected === null ? (
           <EmptyState
             title="Choose a location"
@@ -91,9 +101,7 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
             data={summary.data}
             onAskAi={() => navigation.navigate('AskAi')}
             onOpenDetails={() =>
-              navigation.navigate('LocationDetails', {
-                locationId: selected.id,
-              })
+              navigation.navigate('LocationDetails', { location: selected })
             }
           />
         ) : null}

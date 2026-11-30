@@ -19,5 +19,8 @@ export function useStyles() {
       flexDirection: 'row',
       gap: spacing.sm,
     },
+    actions: {
+      flexDirection: 'row',
+    },
   });
 }

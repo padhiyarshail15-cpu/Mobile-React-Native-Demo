@@ -1,7 +1,8 @@
-import { fireEvent, screen } from '@testing-library/react-native';
+import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 
 import { ApiError } from '../src/api/errorMapper';
 import { getClimateSummary } from '../src/features/climate/climateService';
+import { useSavedStore } from '../src/features/locations/savedStore';
 import { useSelectedLocationStore } from '../src/features/locations/selectedLocationStore';
 import type { Location } from '../src/features/locations/types';
 import HomeScreen, { type HomeScreenProps } from '../src/screens/HomeScreen';
@@ -52,6 +53,7 @@ describe('HomeScreen', () => {
     mockedSummary.mockReset();
     mockedSummary.mockResolvedValue(ahmedabadSummary);
     useSelectedLocationStore.setState({ selected: ahmedabad });
+    useSavedStore.setState({ saved: [] });
   });
 
   describe('before a location is chosen', () => {
@@ -203,7 +205,50 @@ describe('HomeScreen', () => {
     );
 
     expect(navigate).toHaveBeenCalledWith('LocationDetails', {
-      locationId: 1,
+      location: ahmedabad,
+    });
+  });
+
+  describe('saved places', () => {
+    const mumbai: Location = { ...ahmedabad, id: 2, name: 'Mumbai' };
+
+    it('shows nothing when no place is saved', async () => {
+      renderHome();
+      await screen.findByText('Climate Insight');
+
+      expect(screen.queryByText('Saved places')).toBeNull();
+    });
+
+    it('lists the saved places and marks the selected one', async () => {
+      useSavedStore.setState({ saved: [mumbai, ahmedabad] });
+      renderHome();
+      await screen.findByText('Climate Insight');
+
+      expect(screen.getByText('Saved places')).toBeOnTheScreen();
+      expect(screen.getByRole('button', { name: 'Ahmedabad' })).toBeSelected();
+      expect(screen.getByRole('button', { name: 'Mumbai' })).not.toBeSelected();
+    });
+
+    it('selects a saved place and loads its climate', async () => {
+      useSavedStore.setState({ saved: [mumbai] });
+      renderHome();
+      await screen.findByText('Climate Insight');
+
+      fireEvent.press(screen.getByRole('button', { name: 'Mumbai' }));
+
+      expect(useSelectedLocationStore.getState().selected).toEqual(mumbai);
+      await waitFor(() =>
+        expect(mockedSummary).toHaveBeenCalledWith(2, expect.anything())
+      );
+    });
+
+    it('is shown even before a place is chosen', () => {
+      useSelectedLocationStore.setState({ selected: null });
+      useSavedStore.setState({ saved: [mumbai] });
+      renderHome();
+
+      expect(screen.getByRole('button', { name: 'Mumbai' })).toBeOnTheScreen();
+      expect(screen.getByText('Choose a location')).toBeOnTheScreen();
     });
   });
 

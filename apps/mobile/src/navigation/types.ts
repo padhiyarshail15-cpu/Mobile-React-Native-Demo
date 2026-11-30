@@ -1,5 +1,7 @@
 import type { NavigatorScreenParams } from '@react-navigation/native';
 
+import type { Location } from '~/features/locations/types';
+
 export type MainTabParamList = {
   Home: undefined;
   Explore: undefined;
@@ -9,5 +11,5 @@ export type MainTabParamList = {
 
 export type RootStackParamList = {
   MainTabs: NavigatorScreenParams<MainTabParamList> | undefined;
-  LocationDetails: { locationId: number };
+  LocationDetails: { location: Location };
 };

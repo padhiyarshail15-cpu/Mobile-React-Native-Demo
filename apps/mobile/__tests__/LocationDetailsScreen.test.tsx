@@ -1,9 +1,11 @@
-import { Linking } from 'react-native';
+import { Linking, Share } from 'react-native';
 
-import { fireEvent, screen } from '@testing-library/react-native';
+import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 
 import { ApiError } from '../src/api/errorMapper';
 import { getClimateIndicators } from '../src/features/climate/climateService';
+import { useSavedStore } from '../src/features/locations/savedStore';
+import type { Location } from '../src/features/locations/types';
 import LocationDetailsScreen, {
   type LocationDetailsScreenProps,
 } from '../src/screens/LocationDetailsScreen';
@@ -26,11 +28,25 @@ const mockedIndicators = getClimateIndicators as jest.MockedFunction<
   typeof getClimateIndicators
 >;
 
-function renderDetails(locationId = 1) {
+const ahmedabad: Location = {
+  id: 1,
+  name: 'Ahmedabad',
+  level: 'city',
+  countryCode: 'IN',
+  admin1: 'Gujarat',
+  lat: 23.02,
+  lon: 72.57,
+  region: 'West India',
+  isPopular: true,
+  representativeNote: null,
+  coordinateSource: 'Seed data',
+};
+
+function renderDetails(location: Location = ahmedabad) {
   const route = {
     key: 'LocationDetails',
     name: 'LocationDetails',
-    params: { locationId },
+    params: { location },
   } as LocationDetailsScreenProps['route'];
   renderWithProviders(
     <LocationDetailsScreen
@@ -44,14 +60,23 @@ describe('LocationDetailsScreen', () => {
   beforeEach(() => {
     mockedIndicators.mockReset();
     mockedIndicators.mockResolvedValue(ahmedabadIndicators);
+    useSavedStore.setState({ saved: [] });
   });
 
   it('asks the API for the location in the route', async () => {
-    renderDetails(7);
+    renderDetails({ ...ahmedabad, id: 7 });
 
-    await screen.findByText('Ahmedabad');
+    await screen.findByText('Climate Insight');
 
     expect(mockedIndicators).toHaveBeenCalledWith(7, expect.anything());
+  });
+
+  it('shows the place name straight away, before the data arrives', () => {
+    mockedIndicators.mockReturnValue(new Promise(() => {}));
+    renderDetails();
+
+    expect(screen.getByText('Ahmedabad')).toBeOnTheScreen();
+    expect(screen.getByText('City')).toBeOnTheScreen();
   });
 
   it('shows the loading state first', () => {
@@ -70,7 +95,7 @@ describe('LocationDetailsScreen', () => {
     expect(await screen.findByText('Location not found')).toBeOnTheScreen();
     fireEvent.press(screen.getByRole('button', { name: 'Retry' }));
 
-    expect(await screen.findByText('Ahmedabad')).toBeOnTheScreen();
+    expect(await screen.findByText('Climate Insight')).toBeOnTheScreen();
   });
 
   describe('Overview tab', () => {
@@ -94,7 +119,7 @@ describe('LocationDetailsScreen', () => {
       );
       renderDetails();
 
-      await screen.findByText('Ahmedabad');
+      await screen.findByText('Climate Insight');
 
       expect(screen.getByText('Unavailable')).toBeOnTheScreen();
       expect(screen.queryByText('0 m/s')).toBeNull();
@@ -195,6 +220,80 @@ describe('LocationDetailsScreen', () => {
       expect(openURL).toHaveBeenCalledWith(
         'https://power.larc.nasa.gov/docs/services/api/temporal/monthly/'
       );
+    });
+  });
+
+  describe('Save (heart)', () => {
+    it('saves the place and shows it as saved', async () => {
+      renderDetails();
+      await screen.findByText('Climate Insight');
+
+      fireEvent.press(screen.getByRole('button', { name: 'Save location' }));
+
+      expect(useSavedStore.getState().saved).toEqual([ahmedabad]);
+      expect(
+        screen.getByRole('button', { name: 'Remove from saved' })
+      ).toBeSelected();
+    });
+
+    it('removes the place when it is pressed again', async () => {
+      useSavedStore.setState({ saved: [ahmedabad] });
+      renderDetails();
+      await screen.findByText('Climate Insight');
+
+      fireEvent.press(
+        screen.getByRole('button', { name: 'Remove from saved' })
+      );
+
+      expect(useSavedStore.getState().saved).toEqual([]);
+      expect(
+        screen.getByRole('button', { name: 'Save location' })
+      ).not.toBeSelected();
+    });
+
+    it('works before the data has loaded', () => {
+      mockedIndicators.mockReturnValue(new Promise(() => {}));
+      renderDetails();
+
+      fireEvent.press(screen.getByRole('button', { name: 'Save location' }));
+
+      expect(useSavedStore.getState().saved).toEqual([ahmedabad]);
+    });
+  });
+
+  describe('Share', () => {
+    it('stays off until the numbers have loaded', () => {
+      mockedIndicators.mockReturnValue(new Promise(() => {}));
+      renderDetails();
+
+      expect(screen.getByRole('button', { name: 'Share' })).toBeDisabled();
+    });
+
+    it('opens the share sheet with the insight and the data source', async () => {
+      const share = jest
+        .spyOn(Share, 'share')
+        .mockResolvedValue({ action: 'sharedAction', activityType: undefined });
+      renderDetails();
+      await screen.findByText('Climate Insight');
+
+      fireEvent.press(screen.getByRole('button', { name: 'Share' }));
+
+      await waitFor(() => expect(share).toHaveBeenCalledTimes(1));
+      const { message } = share.mock.calls[0][0] as { message: string };
+      expect(message).toContain(ahmedabadIndicators.insight);
+      expect(message).toContain('Data: NASA POWER (Reanalysis)');
+      expect(message).toContain('Shared from ClimateLens.');
+    });
+
+    it('stays off when there is no insight to share', async () => {
+      mockedIndicators.mockResolvedValue({
+        ...ahmedabadIndicators,
+        insight: null,
+      });
+      renderDetails();
+      await screen.findByText('Climate Insight');
+
+      expect(screen.getByRole('button', { name: 'Share' })).toBeDisabled();
     });
   });
 });
