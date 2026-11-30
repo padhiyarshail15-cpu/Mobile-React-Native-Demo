@@ -155,6 +155,8 @@ describe('LocationDetailsScreen', () => {
       expect(screen.getAllByText('Baseline').length).toBe(10);
       expect(screen.getByText('27.7 °C (1991–2020)')).toBeOnTheScreen();
       expect(screen.getByText('29.4 °C, anomaly +0.8 °C')).toBeOnTheScreen();
+      // The wind baseline is 3.54525: rounded once it reads 3.5. Rounded to 3.55 first, it would read 3.6.
+      expect(screen.getByText('3.5 m/s (1991–2020)')).toBeOnTheScreen();
       // Once in the numbers card and once in the source panel.
       expect(screen.getAllByText('Jan 1981 – Oct 2026').length).toBe(8);
       // Solar starts in 1984 and ends in July.

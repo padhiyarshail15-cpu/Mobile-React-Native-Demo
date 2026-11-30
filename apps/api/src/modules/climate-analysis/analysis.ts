@@ -56,9 +56,14 @@ const BASELINE_YEARS = Array.from(
 // year -> month -> real value. Months without a real value are simply absent.
 type YearMonths = Map<number, Map<number, number>>;
 
-export const round2 = (value: number): number =>
+// The API keeps six decimals. It must not round to what the screen shows: the app rounds once for display,
+// and rounding twice is wrong (3.5452 → 3.55 → "3.6", but the true value shows as "3.5").
+// Six decimals only removes floating-point noise such as 3.5452500000000007.
+const API_DECIMALS = 6;
+
+export const roundForApi = (value: number): number =>
   // "+ 0" turns -0 into 0, so a tiny negative never prints as "-0".
-  Math.round(value * 100) / 100 + 0;
+  Math.round(value * 10 ** API_DECIMALS) / 10 ** API_DECIMALS + 0;
 
 const mean = (values: number[]): number =>
   values.reduce((sum, value) => sum + value, 0) / values.length;
@@ -182,11 +187,11 @@ function yearResult(
   const lowest = amounts.reduce((a, b) => (b.value < a.value ? b : a));
   return {
     year,
-    value: round2(value),
-    anomaly: round2(value - baseline),
-    highest: { month: highest.month, value: round2(highest.value) },
-    lowest: { month: lowest.month, value: round2(lowest.value) },
-    range: round2(highest.value - lowest.value),
+    value: roundForApi(value),
+    anomaly: roundForApi(value - baseline),
+    highest: { month: highest.month, value: roundForApi(highest.value) },
+    lowest: { month: lowest.month, value: roundForApi(lowest.value) },
+    range: roundForApi(highest.value - lowest.value),
   };
 }
 
@@ -279,9 +284,9 @@ export function analyseVariable(
       label: periodLabel(monthsSoFar, latest.year),
       year: latest.year,
       months: monthsSoFar,
-      value: round2(value),
-      baselineSamePeriod: round2(baselineSamePeriod),
-      anomaly: round2(value - baselineSamePeriod),
+      value: roundForApi(value),
+      baselineSamePeriod: roundForApi(baselineSamePeriod),
+      anomaly: roundForApi(value - baselineSamePeriod),
     };
   } else {
     current = {
@@ -290,7 +295,7 @@ export function analyseVariable(
       year: lastYear,
       months: 12,
       value: lastCompleteYear.value,
-      baselineSamePeriod: round2(baseline),
+      baselineSamePeriod: roundForApi(baseline),
       anomaly: lastCompleteYear.anomaly,
       ...(unfinished
         ? {
@@ -304,7 +309,7 @@ export function analyseVariable(
   let trend: Trend | undefined;
   if (years.length >= MIN_TREND_YEARS) {
     trend = {
-      perDecade: round2(
+      perDecade: roundForApi(
         slope(years.map(year => ({ x: year, y: annual.get(year) as number }))) *
           10
       ),
@@ -323,7 +328,7 @@ export function analyseVariable(
     latestMonth,
     baseline: {
       period: `${BASELINE_START_YEAR}–${BASELINE_END_YEAR}`,
-      value: round2(baseline),
+      value: roundForApi(baseline),
       years: BASELINE_YEARS.length,
     },
     current,

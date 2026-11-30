@@ -13,7 +13,7 @@ import {
   daysInMonth,
   indexMonths,
   periodValue,
-  round2,
+  roundForApi,
   slope,
 } from './analysis';
 import type { MonthValue } from './analysis.types';
@@ -91,10 +91,11 @@ describe('small helpers', () => {
     expect(daysInMonth(2026, 12)).toBe(31);
   });
 
-  it('rounds to two decimals and never returns -0', () => {
-    expect(round2(1.005)).toBeCloseTo(1, 2);
-    expect(round2(26.8149)).toBe(26.81);
-    expect(Object.is(round2(-0.001), 0)).toBe(true);
+  it('rounds to six decimals, so the app is the only place that rounds for display, and never returns -0', () => {
+    expect(roundForApi(3.54525)).toBe(3.54525);
+    expect(roundForApi(3.5452500000000007)).toBe(3.54525);
+    expect(roundForApi(26.8149123)).toBe(26.814912);
+    expect(Object.is(roundForApi(-0.0000001), 0)).toBe(true);
   });
 
   it('finds the slope of a straight line, and zero for a flat one', () => {
@@ -190,7 +191,7 @@ describe('analyseVariable: temperature, a finished history (1981-2025)', () => {
 
     expect(result.baseline).toEqual({
       period: '1991–2020',
-      value: round2(expected),
+      value: roundForApi(expected),
       years: 30,
     });
     expect(result.baseline?.value).toBeCloseTo(27.65, 2);
@@ -278,9 +279,9 @@ describe('analyseVariable: the unfinished current year (real 2026 data)', () => 
       label: 'Jan–Sep 2026',
       year: 2026,
       months: 9,
-      value: round2(expectedValue),
-      baselineSamePeriod: round2(expectedBaseline),
-      anomaly: round2(expectedValue - expectedBaseline),
+      value: roundForApi(expectedValue),
+      baselineSamePeriod: roundForApi(expectedBaseline),
+      anomaly: roundForApi(expectedValue - expectedBaseline),
     });
     expect(result.latestMonth).toBe('2026-09');
   });
@@ -372,8 +373,8 @@ describe('analyseVariable: choosing the headline', () => {
       kind: 'year_to_date',
       months: 3,
       value: 180,
-      baselineSamePeriod: round2(expectedBaseline),
-      anomaly: round2(180 - expectedBaseline),
+      baselineSamePeriod: roundForApi(expectedBaseline),
+      anomaly: roundForApi(180 - expectedBaseline),
     });
     expect(result.current?.anomaly).toBeCloseTo(-0.53, 2);
   });

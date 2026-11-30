@@ -19,7 +19,7 @@
       "latestMonth": "2026-10",
       "baseline": {
         "period": "1991–2020",
-        "value": 27.65,
+        "value": 27.653583,
         "years": 30
       },
       "current": {
@@ -27,9 +27,9 @@
         "label": "Jan–Oct 2026",
         "year": 2026,
         "months": 10,
-        "value": 29.41,
-        "baselineSamePeriod": 28.63,
-        "anomaly": 0.78
+        "value": 29.413,
+        "baselineSamePeriod": 28.634633,
+        "anomaly": 0.778367
       },
       "provenance": {
         "sourceName": "NASA POWER",
@@ -61,7 +61,7 @@
       "latestMonth": "2026-10",
       "baseline": {
         "period": "1991–2020",
-        "value": 729.96,
+        "value": 729.956,
         "years": 30
       },
       "current": {
@@ -70,8 +70,8 @@
         "year": 2026,
         "months": 10,
         "value": 643.8,
-        "baselineSamePeriod": 726.18,
-        "anomaly": -82.38
+        "baselineSamePeriod": 726.179333,
+        "anomaly": -82.379333
       },
       "provenance": {
         "sourceName": "NASA POWER",
@@ -105,7 +105,7 @@
       "latestMonth": "2026-10",
       "baseline": {
         "period": "1991–2020",
-        "value": 46.62,
+        "value": 46.618,
         "years": 30
       },
       "current": {
@@ -113,9 +113,9 @@
         "label": "Jan–Oct 2026",
         "year": 2026,
         "months": 10,
-        "value": 50.32,
-        "baselineSamePeriod": 48.2,
-        "anomaly": 2.12
+        "value": 50.322,
+        "baselineSamePeriod": 48.197967,
+        "anomaly": 2.124033
       },
       "provenance": {
         "sourceName": "NASA POWER",
@@ -147,7 +147,7 @@
       "latestMonth": "2026-10",
       "baseline": {
         "period": "1991–2020",
-        "value": 3.55,
+        "value": 3.54525,
         "years": 30
       },
       "current": {
@@ -155,9 +155,9 @@
         "label": "Jan–Oct 2026",
         "year": 2026,
         "months": 10,
-        "value": 3.69,
-        "baselineSamePeriod": 3.69,
-        "anomaly": 0
+        "value": 3.692,
+        "baselineSamePeriod": 3.687533,
+        "anomaly": 0.004467
       },
       "provenance": {
         "sourceName": "NASA POWER",
@@ -189,7 +189,7 @@
       "latestMonth": "2026-07",
       "baseline": {
         "period": "1991–2020",
-        "value": 5.59,
+        "value": 5.593608,
         "years": 30
       },
       "current": {
@@ -197,9 +197,9 @@
         "label": "Jan–Jul 2026",
         "year": 2026,
         "months": 7,
-        "value": 5.78,
-        "baselineSamePeriod": 6.06,
-        "anomaly": -0.29
+        "value": 5.776286,
+        "baselineSamePeriod": 6.063703,
+        "anomaly": -0.287417
       },
       "provenance": {
         "sourceName": "NASA POWER",
