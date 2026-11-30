@@ -1,0 +1,124 @@
+import { createClimateAnalysisRepository } from './climate-analysis.repository';
+
+function fakeDb(...results: unknown[][]) {
+  const query = jest.fn();
+  for (const rows of results) {
+    query.mockResolvedValueOnce({ rows, rowCount: rows.length });
+  }
+  return { db: { query } as never, query };
+}
+
+describe('findLocation', () => {
+  it('only returns supported locations and turns the string id into a number', async () => {
+    const { db, query } = fakeDb([
+      { id: '1', name: 'Ahmedabad', level: 'city', representative_note: null },
+    ]);
+
+    const found = await createClimateAnalysisRepository(db).findLocation(1);
+
+    expect(found).toEqual({
+      id: 1,
+      name: 'Ahmedabad',
+      level: 'city',
+      representativeNote: null,
+    });
+    const [sql, params] = query.mock.calls[0];
+    expect(sql).toContain('WHERE id = $1 AND supported');
+    expect(params).toEqual([1]);
+  });
+
+  it('returns null when there is no such location', async () => {
+    const { db } = fakeDb([]);
+
+    expect(
+      await createClimateAnalysisRepository(db).findLocation(999)
+    ).toBeNull();
+  });
+});
+
+describe('monthlyObservations', () => {
+  it('groups rows by variable, converts numeric strings, and keeps a gap as null and 0 as 0', async () => {
+    const { db, query } = fakeDb([
+      { variable: 'temperature', year: 2020, month: 1, value: '17.49' },
+      { variable: 'temperature', year: 2020, month: 2, value: null },
+      { variable: 'precipitation', year: 2020, month: 1, value: '0' },
+    ]);
+
+    const result = await createClimateAnalysisRepository(
+      db
+    ).monthlyObservations(1);
+
+    expect(result.get('temperature')).toEqual([
+      { year: 2020, month: 1, value: 17.49 },
+      { year: 2020, month: 2, value: null },
+    ]);
+    expect(result.get('precipitation')).toEqual([
+      { year: 2020, month: 1, value: 0 },
+    ]);
+    expect(result.has('wind')).toBe(false);
+    expect(query.mock.calls[0][1]).toEqual([1, 'NASA POWER']);
+  });
+
+  it('reads monthly rows only, oldest first, and extracts the date parts in SQL', async () => {
+    const { db, query } = fakeDb([]);
+
+    await createClimateAnalysisRepository(db).monthlyObservations(1);
+
+    const sql = query.mock.calls[0][0] as string;
+    expect(sql).toContain("o.granularity = 'month'");
+    expect(sql).toContain('ORDER BY d.variable, o.period_start');
+    expect(sql).toContain('EXTRACT(YEAR FROM o.period_start)::int');
+    expect(sql).toContain('EXTRACT(MONTH FROM o.period_start)::int');
+  });
+});
+
+describe('listDatasets and retrievalInfo', () => {
+  it('maps dataset columns to camelCase and filters on the provider', async () => {
+    const { db, query } = fakeDb([
+      {
+        id: '3',
+        name: 'Temperature at 2 Meters',
+        variable: 'temperature',
+        unit: 'C',
+        data_type: 'reanalysis',
+        spatial_resolution: '0.5°',
+        source_url: 'https://example.test',
+        licence: 'open',
+        attribution: 'NASA',
+        limitations: ['a'],
+      },
+    ]);
+
+    const [dataset] = await createClimateAnalysisRepository(db).listDatasets();
+
+    expect(dataset).toEqual({
+      id: 3,
+      name: 'Temperature at 2 Meters',
+      variable: 'temperature',
+      unit: 'C',
+      dataType: 'reanalysis',
+      spatialResolution: '0.5°',
+      sourceUrl: 'https://example.test',
+      licence: 'open',
+      attribution: 'NASA',
+      limitations: ['a'],
+    });
+    expect(query.mock.calls[0][1]).toEqual(['NASA POWER']);
+  });
+
+  it('returns the latest download time and provider version per variable', async () => {
+    const when = new Date('2026-11-26T10:00:00Z');
+    const { db, query } = fakeDb([
+      { variable: 'solar', retrieved_at: when, provider_version: 'v2.10.1' },
+    ]);
+
+    const info = await createClimateAnalysisRepository(db).retrievalInfo(7);
+
+    expect(info.get('solar')).toEqual({
+      retrievedAt: when,
+      providerVersion: 'v2.10.1',
+    });
+    expect(query.mock.calls[0][0]).toContain('GROUP BY d.variable');
+    expect(query.mock.calls[0][1]).toEqual([7, 'NASA POWER']);
+  });
+});

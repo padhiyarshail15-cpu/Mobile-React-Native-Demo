@@ -1,0 +1,334 @@
+{
+  "location": {
+    "id": 1,
+    "name": "Ahmedabad",
+    "level": "city",
+    "representativeNote": null
+  },
+  "baseline": {
+    "period": "1991–2020",
+    "startYear": 1991,
+    "endYear": 2020
+  },
+  "variables": {
+    "temperature": {
+      "variable": "temperature",
+      "available": true,
+      "unit": "°C",
+      "firstMonth": "1981-01",
+      "latestMonth": "2026-10",
+      "baseline": {
+        "period": "1991–2020",
+        "value": 27.653583,
+        "years": 30
+      },
+      "current": {
+        "kind": "year_to_date",
+        "label": "Jan–Oct 2026",
+        "year": 2026,
+        "months": 10,
+        "value": 29.413,
+        "baselineSamePeriod": 28.634633,
+        "anomaly": 0.778367
+      },
+      "lastCompleteYear": {
+        "year": 2025,
+        "value": 26.731667,
+        "anomaly": -0.921917,
+        "highest": {
+          "month": 4,
+          "value": 33.54
+        },
+        "lowest": {
+          "month": 1,
+          "value": 19.59
+        },
+        "range": 13.95
+      },
+      "trend": {
+        "perDecade": -0.12864,
+        "fromYear": 1981,
+        "toYear": 2025,
+        "years": 45,
+        "method": "Straight-line fit (least squares) through the annual values, computed by ClimateLens"
+      },
+      "provenance": {
+        "sourceName": "NASA POWER",
+        "sourceUrl": "https://power.larc.nasa.gov/docs/services/api/temporal/monthly/",
+        "variable": "Temperature at 2 Meters",
+        "sourceUnit": "C",
+        "dataType": "reanalysis",
+        "spatialResolution": "0.5° latitude × 0.625° longitude grid cell",
+        "periodStart": "1981-01",
+        "periodEnd": "2026-10",
+        "baseline": "1991–2020",
+        "retrievedAt": "2026-11-26T09:39:55.328Z",
+        "providerVersion": "v2.10.1",
+        "limitations": [
+          "Reanalysis (MERRA-2 model assimilation), not direct station measurements.",
+          "Each value is an average over a grid cell, not a reading at a point.",
+          "Long-term monthly means for climate context, not live weather.",
+          "NASA revises recent months, so the latest values can change."
+        ],
+        "licence": "No restrictions on use, access or download; NASA asks users to cite the POWER Project. Listed as CC BY 4.0 in the AWS Open Data registry.",
+        "attribution": "NASA Prediction Of Worldwide Energy Resources (POWER) Project, Monthly and Annual API. Data obtained from NASA Langley Research Center, funded through the NASA Earth Science Division."
+      }
+    },
+    "precipitation": {
+      "variable": "precipitation",
+      "available": true,
+      "unit": "mm",
+      "firstMonth": "1981-01",
+      "latestMonth": "2026-10",
+      "baseline": {
+        "period": "1991–2020",
+        "value": 729.956,
+        "years": 30
+      },
+      "current": {
+        "kind": "year_to_date",
+        "label": "Jan–Oct 2026",
+        "year": 2026,
+        "months": 10,
+        "value": 643.8,
+        "baselineSamePeriod": 726.179333,
+        "anomaly": -82.379333
+      },
+      "lastCompleteYear": {
+        "year": 2025,
+        "value": 1095.94,
+        "anomaly": 365.984,
+        "highest": {
+          "month": 7,
+          "value": 258.85
+        },
+        "lowest": {
+          "month": 1,
+          "value": 0
+        },
+        "range": 258.85
+      },
+      "trend": {
+        "perDecade": 74.185903,
+        "fromYear": 1981,
+        "toYear": 2025,
+        "years": 45,
+        "method": "Straight-line fit (least squares) through the annual values, computed by ClimateLens"
+      },
+      "provenance": {
+        "sourceName": "NASA POWER",
+        "sourceUrl": "https://power.larc.nasa.gov/docs/services/api/temporal/monthly/",
+        "variable": "Precipitation Corrected",
+        "sourceUnit": "mm/day",
+        "dataType": "reanalysis",
+        "spatialResolution": "0.5° latitude × 0.625° longitude grid cell",
+        "periodStart": "1981-01",
+        "periodEnd": "2026-10",
+        "baseline": "1991–2020",
+        "retrievedAt": "2026-11-26T09:39:55.328Z",
+        "providerVersion": "v2.10.1",
+        "limitations": [
+          "Reanalysis (MERRA-2 model assimilation), not direct station measurements.",
+          "MERRA-2 bias-corrected precipitation, reported as an average per day (mm/day).",
+          "Yearly totals are computed by ClimateLens from the monthly values.",
+          "Each value is an average over a grid cell, not a reading at a point.",
+          "Long-term monthly means for climate context, not live weather.",
+          "NASA revises recent months, so the latest values can change."
+        ],
+        "licence": "No restrictions on use, access or download; NASA asks users to cite the POWER Project. Listed as CC BY 4.0 in the AWS Open Data registry.",
+        "attribution": "NASA Prediction Of Worldwide Energy Resources (POWER) Project, Monthly and Annual API. Data obtained from NASA Langley Research Center, funded through the NASA Earth Science Division."
+      }
+    },
+    "humidity": {
+      "variable": "humidity",
+      "available": true,
+      "unit": "%",
+      "firstMonth": "1981-01",
+      "latestMonth": "2026-10",
+      "baseline": {
+        "period": "1991–2020",
+        "value": 46.618,
+        "years": 30
+      },
+      "current": {
+        "kind": "year_to_date",
+        "label": "Jan–Oct 2026",
+        "year": 2026,
+        "months": 10,
+        "value": 50.322,
+        "baselineSamePeriod": 48.197967,
+        "anomaly": 2.124033
+      },
+      "lastCompleteYear": {
+        "year": 2025,
+        "value": 57.795833,
+        "anomaly": 11.177833,
+        "highest": {
+          "month": 7,
+          "value": 84.88
+        },
+        "lowest": {
+          "month": 3,
+          "value": 20.44
+        },
+        "range": 64.44
+      },
+      "trend": {
+        "perDecade": 2.749424,
+        "fromYear": 1981,
+        "toYear": 2025,
+        "years": 45,
+        "method": "Straight-line fit (least squares) through the annual values, computed by ClimateLens"
+      },
+      "provenance": {
+        "sourceName": "NASA POWER",
+        "sourceUrl": "https://power.larc.nasa.gov/docs/services/api/temporal/monthly/",
+        "variable": "Relative Humidity at 2 Meters",
+        "sourceUnit": "%",
+        "dataType": "reanalysis",
+        "spatialResolution": "0.5° latitude × 0.625° longitude grid cell",
+        "periodStart": "1981-01",
+        "periodEnd": "2026-10",
+        "baseline": "1991–2020",
+        "retrievedAt": "2026-11-26T09:39:55.328Z",
+        "providerVersion": "v2.10.1",
+        "limitations": [
+          "Reanalysis (MERRA-2 model assimilation), not direct station measurements.",
+          "Each value is an average over a grid cell, not a reading at a point.",
+          "Long-term monthly means for climate context, not live weather.",
+          "NASA revises recent months, so the latest values can change."
+        ],
+        "licence": "No restrictions on use, access or download; NASA asks users to cite the POWER Project. Listed as CC BY 4.0 in the AWS Open Data registry.",
+        "attribution": "NASA Prediction Of Worldwide Energy Resources (POWER) Project, Monthly and Annual API. Data obtained from NASA Langley Research Center, funded through the NASA Earth Science Division."
+      }
+    },
+    "wind": {
+      "variable": "wind",
+      "available": true,
+      "unit": "m/s",
+      "firstMonth": "1981-01",
+      "latestMonth": "2026-10",
+      "baseline": {
+        "period": "1991–2020",
+        "value": 3.54525,
+        "years": 30
+      },
+      "current": {
+        "kind": "year_to_date",
+        "label": "Jan–Oct 2026",
+        "year": 2026,
+        "months": 10,
+        "value": 3.692,
+        "baselineSamePeriod": 3.687533,
+        "anomaly": 0.004467
+      },
+      "lastCompleteYear": {
+        "year": 2025,
+        "value": 3.414167,
+        "anomaly": -0.131083,
+        "highest": {
+          "month": 6,
+          "value": 4.5
+        },
+        "lowest": {
+          "month": 11,
+          "value": 2.67
+        },
+        "range": 1.83
+      },
+      "trend": {
+        "perDecade": -0.045246,
+        "fromYear": 1981,
+        "toYear": 2025,
+        "years": 45,
+        "method": "Straight-line fit (least squares) through the annual values, computed by ClimateLens"
+      },
+      "provenance": {
+        "sourceName": "NASA POWER",
+        "sourceUrl": "https://power.larc.nasa.gov/docs/services/api/temporal/monthly/",
+        "variable": "Wind Speed at 10 Meters",
+        "sourceUnit": "m/s",
+        "dataType": "reanalysis",
+        "spatialResolution": "0.5° latitude × 0.625° longitude grid cell",
+        "periodStart": "1981-01",
+        "periodEnd": "2026-10",
+        "baseline": "1991–2020",
+        "retrievedAt": "2026-11-26T09:39:55.328Z",
+        "providerVersion": "v2.10.1",
+        "limitations": [
+          "Reanalysis (MERRA-2 model assimilation), not direct station measurements.",
+          "Each value is an average over a grid cell, not a reading at a point.",
+          "Long-term monthly means for climate context, not live weather.",
+          "NASA revises recent months, so the latest values can change."
+        ],
+        "licence": "No restrictions on use, access or download; NASA asks users to cite the POWER Project. Listed as CC BY 4.0 in the AWS Open Data registry.",
+        "attribution": "NASA Prediction Of Worldwide Energy Resources (POWER) Project, Monthly and Annual API. Data obtained from NASA Langley Research Center, funded through the NASA Earth Science Division."
+      }
+    },
+    "solar": {
+      "variable": "solar",
+      "available": true,
+      "unit": "kWh/m²/day",
+      "firstMonth": "1984-01",
+      "latestMonth": "2026-07",
+      "baseline": {
+        "period": "1991–2020",
+        "value": 5.593608,
+        "years": 30
+      },
+      "current": {
+        "kind": "year_to_date",
+        "label": "Jan–Jul 2026",
+        "year": 2026,
+        "months": 7,
+        "value": 5.776286,
+        "baselineSamePeriod": 6.063703,
+        "anomaly": -0.287417
+      },
+      "lastCompleteYear": {
+        "year": 2025,
+        "value": 5.117908,
+        "anomaly": -0.4757,
+        "highest": {
+          "month": 4,
+          "value": 7.1813
+        },
+        "lowest": {
+          "month": 7,
+          "value": 3.9154
+        },
+        "range": 3.2659
+      },
+      "trend": {
+        "perDecade": -0.142187,
+        "fromYear": 1984,
+        "toYear": 2025,
+        "years": 42,
+        "method": "Straight-line fit (least squares) through the annual values, computed by ClimateLens"
+      },
+      "provenance": {
+        "sourceName": "NASA POWER",
+        "sourceUrl": "https://power.larc.nasa.gov/docs/services/api/temporal/monthly/",
+        "variable": "All Sky Surface Shortwave Downward Irradiance",
+        "sourceUnit": "kW-hr/m^2/day",
+        "dataType": "satellite_derived",
+        "spatialResolution": "1° × 1° grid cell",
+        "periodStart": "1984-01",
+        "periodEnd": "2026-07",
+        "baseline": "1991–2020",
+        "retrievedAt": "2026-11-26T09:39:55.328Z",
+        "providerVersion": "v2.10.1",
+        "limitations": [
+          "Derived from satellite observations (GEWEX SRB, then CERES SYN1deg) by radiative-transfer models; not measured on the ground.",
+          "Starts in 1984, and the most recent months arrive later than temperature, rain, humidity and wind.",
+          "Each value is an average over a grid cell, not a reading at a point.",
+          "Long-term monthly means for climate context, not live weather.",
+          "NASA revises recent months, so the latest values can change."
+        ],
+        "licence": "No restrictions on use, access or download; NASA asks users to cite the POWER Project. Listed as CC BY 4.0 in the AWS Open Data registry.",
+        "attribution": "NASA Prediction Of Worldwide Energy Resources (POWER) Project, Monthly and Annual API. Data obtained from NASA Langley Research Center, funded through the NASA Earth Science Division."
+      }
+    }
+  },
+  "insight": "For Ahmedabad, the average temperature in Jan–Oct 2026 was 29.4 °C, 0.8 °C above the 1991–2020 average for the same months of 28.6 °C."
+}

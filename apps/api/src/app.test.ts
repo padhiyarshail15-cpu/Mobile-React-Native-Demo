@@ -3,6 +3,7 @@ import request from 'supertest';
 
 import { createApp } from './app';
 import { createLogger } from './config/logger';
+import type { ClimateAnalysisService } from './modules/climate-analysis/climate-analysis.service';
 import type { LocationsService } from './modules/locations/locations.service';
 
 const logger = createLogger('silent');
@@ -14,8 +15,18 @@ const unusedLocations: LocationsService = {
   getById: jest.fn(),
 };
 
+const unusedClimate: ClimateAnalysisService = {
+  indicators: jest.fn(),
+  summary: jest.fn(),
+};
+
 function buildApp(corsOrigins: string[] = []) {
-  return createApp({ corsOrigins, logger, locations: unusedLocations });
+  return createApp({
+    corsOrigins,
+    logger,
+    locations: unusedLocations,
+    climate: unusedClimate,
+  });
 }
 
 describe('GET /api/v1/health', () => {
@@ -78,7 +89,7 @@ describe('security headers and CORS', () => {
 describe('request logging', () => {
   it('keeps coordinates out of the request log', async () => {
     const lines: string[] = [];
-    const logger = pino(
+    const captureLogger = pino(
       { level: 'info' },
       {
         write: (line: string) => {
@@ -88,8 +99,9 @@ describe('request logging', () => {
     );
     const app = createApp({
       corsOrigins: [],
-      logger,
+      logger: captureLogger,
       locations: unusedLocations,
+      climate: unusedClimate,
     });
 
     await request(app).get('/api/v1/locations/nearest?lat=23.02&lon=72.57');

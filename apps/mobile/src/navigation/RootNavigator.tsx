@@ -1,5 +1,8 @@
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 
+import { colors, fonts } from '@repo/ui';
+import LocationDetailsScreen from '~/screens/LocationDetailsScreen';
+
 import MainTabs from './MainTabs';
 import type { RootStackParamList } from './types';
 
@@ -9,6 +12,18 @@ export default function RootNavigator() {
   return (
     <Stack.Navigator screenOptions={{ headerShown: false }}>
       <Stack.Screen name="MainTabs" component={MainTabs} />
+      <Stack.Screen
+        name="LocationDetails"
+        component={LocationDetailsScreen}
+        options={{
+          headerShown: true,
+          title: 'Location details',
+          headerTintColor: colors.primary,
+          headerTitleStyle: { fontFamily: fonts.semibold },
+          headerShadowVisible: false,
+          headerStyle: { backgroundColor: colors.background },
+        }}
+      />
     </Stack.Navigator>
   );
 }

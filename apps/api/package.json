@@ -9,6 +9,7 @@
     "start": "node dist/server.js",
     "migrate": "tsx --env-file-if-exists=.env src/database/migrate.ts",
     "seed": "tsx --env-file-if-exists=.env src/database/seed.ts",
+    "ingest": "tsx --env-file-if-exists=.env src/database/ingest.ts",
     "clean": "rm -rf dist coverage .turbo",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",

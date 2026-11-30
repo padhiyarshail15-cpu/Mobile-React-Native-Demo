@@ -2,6 +2,8 @@ import { createApp } from './app';
 import { parseEnv } from './config/env';
 import { createLogger } from './config/logger';
 import { createPool } from './database/pool';
+import { createClimateAnalysisRepository } from './modules/climate-analysis/climate-analysis.repository';
+import { createClimateAnalysisService } from './modules/climate-analysis/climate-analysis.service';
 import { createLocationsRepository } from './modules/locations/locations.repository';
 import { createLocationsService } from './modules/locations/locations.service';
 
@@ -10,7 +12,15 @@ const env = parseEnv();
 const logger = createLogger(env.LOG_LEVEL);
 const pool = createPool(env.DATABASE_URL, logger);
 const locations = createLocationsService(createLocationsRepository(pool));
-const app = createApp({ corsOrigins: env.CORS_ORIGINS, logger, locations });
+const climate = createClimateAnalysisService(
+  createClimateAnalysisRepository(pool)
+);
+const app = createApp({
+  corsOrigins: env.CORS_ORIGINS,
+  logger,
+  locations,
+  climate,
+});
 
 const server = app.listen(env.PORT, () => {
   logger.info({ port: env.PORT, nodeEnv: env.NODE_ENV }, 'API listening');

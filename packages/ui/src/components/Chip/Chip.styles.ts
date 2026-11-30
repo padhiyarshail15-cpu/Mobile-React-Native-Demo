@@ -1,10 +1,13 @@
 import { StyleSheet } from 'react-native';
 
-import { colors, radius, spacing } from '../../theme';
+import { colors, fonts, radius, spacing } from '../../theme';
 
 export function useStyles() {
   return StyleSheet.create({
     base: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.xs,
       paddingVertical: spacing.sm,
       paddingHorizontal: spacing.md,
       borderRadius: radius.pill,
@@ -26,7 +29,7 @@ export function useStyles() {
       opacity: 0.45,
     },
     label: {
-      fontWeight: '600',
+      fontFamily: fonts.semibold,
     },
     selectedLabel: {
       color: colors.card,

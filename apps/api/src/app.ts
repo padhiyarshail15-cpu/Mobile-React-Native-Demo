@@ -6,6 +6,7 @@ import pinoHttp from 'pino-http';
 import type { Logger } from './config/logger';
 import { redactUrl } from './config/redactUrl';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler';
+import type { ClimateAnalysisService } from './modules/climate-analysis/climate-analysis.service';
 import type { LocationsService } from './modules/locations/locations.service';
 import { createApiRouter } from './routes';
 
@@ -13,12 +14,14 @@ export interface AppOptions {
   corsOrigins: string[];
   logger: Logger;
   locations: LocationsService;
+  climate: ClimateAnalysisService;
 }
 
 export function createApp({
   corsOrigins,
   logger,
   locations,
+  climate,
 }: AppOptions): express.Express {
   const app = express();
 
@@ -39,7 +42,7 @@ export function createApp({
   );
   app.use(express.json({ limit: '100kb' }));
 
-  app.use('/api/v1', createApiRouter({ locations }));
+  app.use('/api/v1', createApiRouter({ locations, climate }));
 
   app.use(notFoundHandler);
   app.use(errorHandler);

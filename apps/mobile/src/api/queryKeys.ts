@@ -16,6 +16,9 @@ export const queryKeys = {
     nearest: (coords: Coordinates) => ['locations', 'nearest', coords] as const,
   },
   climate: {
-    home: () => ['climate', 'home'] as const,
+    summary: (locationId: number) =>
+      ['climate', 'summary', locationId] as const,
+    indicators: (locationId: number) =>
+      ['climate', 'indicators', locationId] as const,
   },
 };

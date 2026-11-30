@@ -12,7 +12,7 @@ describe('AppContainer', () => {
   it('renders the home tab inside the navigator', async () => {
     render(<AppContainer />);
 
-    expect(await screen.findByText('27.4 °C')).toBeOnTheScreen();
+    expect(await screen.findByText('Choose a location')).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'Explore' })).toBeOnTheScreen();
   });
 });

@@ -1,11 +1,15 @@
-import { fireEvent, screen } from '@testing-library/react-native';
+import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 
-import { fetchHomeClimate } from '../src/features/home/climateService';
-import { sampleHomeClimate } from '../src/features/home/sampleClimate';
-import type { HomeClimate } from '../src/features/home/types';
+import { ApiError } from '../src/api/errorMapper';
+import { getClimateSummary } from '../src/features/climate/climateService';
+import { useSavedStore } from '../src/features/locations/savedStore';
 import { useSelectedLocationStore } from '../src/features/locations/selectedLocationStore';
 import type { Location } from '../src/features/locations/types';
 import HomeScreen, { type HomeScreenProps } from '../src/screens/HomeScreen';
+import {
+  ahmedabadSummary,
+  withUnavailable,
+} from '../src/test-utils/climateFixtures';
 import { renderWithProviders } from '../src/test-utils/renderWithProviders';
 
 jest.mock(
@@ -13,13 +17,27 @@ jest.mock(
   () => jest.requireActual('react-native-safe-area-context/jest/mock').default
 );
 
-jest.mock('../src/features/home/climateService', () => ({
-  fetchHomeClimate: jest.fn(),
+jest.mock('../src/features/climate/climateService', () => ({
+  getClimateSummary: jest.fn(),
 }));
 
-const mockedFetch = fetchHomeClimate as jest.MockedFunction<
-  typeof fetchHomeClimate
+const mockedSummary = getClimateSummary as jest.MockedFunction<
+  typeof getClimateSummary
 >;
+
+const ahmedabad: Location = {
+  id: 1,
+  name: 'Ahmedabad',
+  level: 'city',
+  countryCode: 'IN',
+  admin1: 'Gujarat',
+  lat: 23.02,
+  lon: 72.57,
+  region: 'West India',
+  isPopular: true,
+  representativeNote: null,
+  coordinateSource: 'Seed data',
+};
 
 function renderHome() {
   const navigate = jest.fn();
@@ -32,73 +50,143 @@ function renderHome() {
 
 describe('HomeScreen', () => {
   beforeEach(() => {
-    mockedFetch.mockResolvedValue(sampleHomeClimate);
-    useSelectedLocationStore.setState({ selected: null });
+    mockedSummary.mockReset();
+    mockedSummary.mockResolvedValue(ahmedabadSummary);
+    useSelectedLocationStore.setState({ selected: ahmedabad });
+    useSavedStore.setState({ saved: [] });
+  });
+
+  describe('before a location is chosen', () => {
+    beforeEach(() => {
+      useSelectedLocationStore.setState({ selected: null });
+    });
+
+    it('asks the user to choose one and calls no API', () => {
+      renderHome();
+
+      expect(screen.getByText('Choose a location')).toBeOnTheScreen();
+      expect(screen.getByText('No location selected')).toBeOnTheScreen();
+      expect(mockedSummary).not.toHaveBeenCalled();
+    });
+
+    it('opens Explore from the empty state', () => {
+      const { navigate } = renderHome();
+
+      fireEvent.press(
+        screen.getByRole('button', { name: 'Explore locations' })
+      );
+
+      expect(navigate).toHaveBeenCalledWith('Explore');
+    });
+  });
+
+  it('asks the API for the selected location', async () => {
+    renderHome();
+
+    await screen.findByText('Climate Insight');
+
+    expect(mockedSummary).toHaveBeenCalledWith(1, expect.anything());
   });
 
   it('shows the loading state before data arrives', () => {
-    mockedFetch.mockReturnValue(new Promise(() => {}));
+    mockedSummary.mockReturnValue(new Promise(() => {}));
     renderHome();
 
     expect(screen.getByTestId('loading-state')).toBeOnTheScreen();
   });
 
-  it('shows the sample banner, the anomaly and the baseline label', async () => {
+  it('shows the real temperature, anomaly and baseline comparison', async () => {
     renderHome();
 
-    expect(await screen.findByText('27.4 °C')).toBeOnTheScreen();
-    expect(screen.getByText('SAMPLE DATA')).toBeOnTheScreen();
+    expect(await screen.findByText('29.4 °C')).toBeOnTheScreen();
     expect(
-      screen.getByText('Anomaly +1.2 °C vs 1991–2020 baseline')
+      screen.getByText('Mean temperature · Jan–Oct 2026')
     ).toBeOnTheScreen();
-    expect(screen.getByText('Annual mean · 2026')).toBeOnTheScreen();
+    expect(
+      screen.getByText('Anomaly +0.8 °C vs 1991–2020 baseline')
+    ).toBeOnTheScreen();
+    expect(
+      screen.getByText('Same months of 1991–2020 averaged 28.6 °C')
+    ).toBeOnTheScreen();
   });
 
-  it('shows humidity, rain and solar tiles with units', async () => {
+  it('has no sample data banner', async () => {
     renderHome();
 
-    expect(await screen.findByText('62%')).toBeOnTheScreen();
-    expect(screen.getByText('812 mm')).toBeOnTheScreen();
-    expect(screen.getByText('5.6')).toBeOnTheScreen();
-    expect(screen.getByText('Solar (kWh/m²/d)')).toBeOnTheScreen();
+    await screen.findByText('29.4 °C');
+
+    expect(screen.queryByText('SAMPLE DATA')).toBeNull();
   });
 
-  it('labels the source, baseline and current year', async () => {
+  it('shows humidity, rain and solar with their own periods', async () => {
+    renderHome();
+
+    expect(await screen.findByText('50%')).toBeOnTheScreen();
+    expect(screen.getByText('644 mm')).toBeOnTheScreen();
+    expect(screen.getByText('5.8 kWh/m²/day')).toBeOnTheScreen();
+    // Solar ends in July, while the weather variables end in October.
+    expect(screen.getByText('Jan–Jul 2026')).toBeOnTheScreen();
+    expect(screen.getAllByText('Jan–Oct 2026').length).toBeGreaterThan(0);
+  });
+
+  it('shows the insight text written by the server', async () => {
+    renderHome();
+
+    expect(
+      await screen.findByText(ahmedabadSummary.insight as string)
+    ).toBeOnTheScreen();
+  });
+
+  it('labels each source and its resolution', async () => {
     renderHome();
 
     expect(
       await screen.findByText(
-        'Source: NASA POWER (Reanalysis) · ~50 km grid · Baseline 1991–2020 · Current year 2026'
+        'Source: NASA POWER (Reanalysis) · 0.5° latitude × 0.625° longitude grid cell · Baseline 1991–2020'
+      )
+    ).toBeOnTheScreen();
+    expect(
+      screen.getByText(
+        'Solar: NASA POWER (Satellite-derived) · 1° × 1° grid cell'
       )
     ).toBeOnTheScreen();
   });
 
-  it('shows the error state and retries on press', async () => {
-    mockedFetch.mockRejectedValueOnce(new Error('Network down'));
+  it('shows the error message and retries on press', async () => {
+    mockedSummary.mockRejectedValueOnce(
+      new ApiError(
+        'server_waking',
+        'The server is waking up. Try again in a moment.',
+        503
+      )
+    );
     renderHome();
 
-    expect(await screen.findByText('Network down')).toBeOnTheScreen();
+    expect(
+      await screen.findByText('The server is waking up. Try again in a moment.')
+    ).toBeOnTheScreen();
     fireEvent.press(screen.getByRole('button', { name: 'Retry' }));
 
-    expect(await screen.findByText('27.4 °C')).toBeOnTheScreen();
-    expect(mockedFetch).toHaveBeenCalledTimes(2);
+    expect(await screen.findByText('29.4 °C')).toBeOnTheScreen();
+    expect(mockedSummary).toHaveBeenCalledTimes(2);
   });
 
-  it('shows unavailable copy instead of a zero when the annual mean is missing', async () => {
-    const unavailable: HomeClimate = {
-      ...sampleHomeClimate,
-      isSample: false,
-      annualMeanTempC: null,
-      anomalyC: null,
-      humidityPct: null,
-      insight: null,
-    };
-    mockedFetch.mockResolvedValue(unavailable);
+  it('shows unavailable copy instead of a zero when a variable has no data', async () => {
+    mockedSummary.mockResolvedValue(
+      withUnavailable(
+        withUnavailable(ahmedabadSummary, 'temperature'),
+        'humidity'
+      )
+    );
     renderHome();
 
-    expect(await screen.findByText('Data not available')).toBeOnTheScreen();
-    expect(screen.queryByText('SAMPLE DATA')).toBeNull();
-    expect(screen.getAllByText('Unavailable').length).toBeGreaterThan(0);
+    expect(
+      await screen.findByText('Temperature not available')
+    ).toBeOnTheScreen();
+    expect(
+      screen.getByText('No data is stored for this place yet.')
+    ).toBeOnTheScreen();
+    expect(screen.getByText('Unavailable')).toBeOnTheScreen();
   });
 
   it('opens Ask AI from quick actions', async () => {
@@ -109,80 +197,103 @@ describe('HomeScreen', () => {
     expect(navigate).toHaveBeenCalledWith('AskAi');
   });
 
+  it('opens Location details for the selected place', async () => {
+    const { navigate } = renderHome();
+
+    fireEvent.press(
+      await screen.findByRole('button', { name: 'Location details' })
+    );
+
+    expect(navigate).toHaveBeenCalledWith('LocationDetails', {
+      location: ahmedabad,
+    });
+  });
+
+  describe('saved places', () => {
+    const mumbai: Location = { ...ahmedabad, id: 2, name: 'Mumbai' };
+
+    it('shows nothing when no place is saved', async () => {
+      renderHome();
+      await screen.findByText('Climate Insight');
+
+      expect(screen.queryByText('Saved places')).toBeNull();
+    });
+
+    it('lists the saved places and marks the selected one', async () => {
+      useSavedStore.setState({ saved: [mumbai, ahmedabad] });
+      renderHome();
+      await screen.findByText('Climate Insight');
+
+      expect(screen.getByText('Saved places')).toBeOnTheScreen();
+      expect(screen.getByRole('button', { name: 'Ahmedabad' })).toBeSelected();
+      expect(screen.getByRole('button', { name: 'Mumbai' })).not.toBeSelected();
+    });
+
+    it('selects a saved place and loads its climate', async () => {
+      useSavedStore.setState({ saved: [mumbai] });
+      renderHome();
+      await screen.findByText('Climate Insight');
+
+      fireEvent.press(screen.getByRole('button', { name: 'Mumbai' }));
+
+      expect(useSelectedLocationStore.getState().selected).toEqual(mumbai);
+      await waitFor(() =>
+        expect(mockedSummary).toHaveBeenCalledWith(2, expect.anything())
+      );
+    });
+
+    it('is shown even before a place is chosen', () => {
+      useSelectedLocationStore.setState({ selected: null });
+      useSavedStore.setState({ saved: [mumbai] });
+      renderHome();
+
+      expect(screen.getByRole('button', { name: 'Mumbai' })).toBeOnTheScreen();
+      expect(screen.getByText('Choose a location')).toBeOnTheScreen();
+    });
+  });
+
   it('disables quick actions that are not built yet', async () => {
     renderHome();
 
-    await screen.findByText('27.4 °C');
+    await screen.findByText('29.4 °C');
 
     expect(screen.getByRole('button', { name: 'History' })).toBeDisabled();
   });
 
   describe('selected location header', () => {
-    const mumbai: Location = {
-      id: 2,
-      name: 'Mumbai',
-      level: 'city',
-      countryCode: 'IN',
-      admin1: 'Maharashtra',
-      lat: 19.08,
-      lon: 72.88,
-      region: 'West India',
-      isPopular: true,
-      representativeNote: null,
-      coordinateSource: 'Seed data',
+    const gujarat: Location = {
+      ...ahmedabad,
+      id: 19,
+      name: 'Gujarat',
+      level: 'state',
+      representativeNote:
+        'Representative point: state capital (Gandhinagar). Not a state-wide average.',
     };
 
-    it('shows the default place before anything is selected', async () => {
-      renderHome();
-
-      expect(await screen.findByText('Ahmedabad, IN')).toBeOnTheScreen();
-    });
-
     it('shows the selected place and its type', async () => {
-      useSelectedLocationStore.setState({ selected: mumbai });
       renderHome();
 
       expect(
-        await screen.findByText('Mumbai, Maharashtra, IN')
+        await screen.findByText('Ahmedabad, Gujarat, IN')
       ).toBeOnTheScreen();
       expect(screen.getByText('City')).toBeOnTheScreen();
-      expect(screen.queryByText('Ahmedabad, IN')).toBeNull();
     });
 
     it('discloses the representative point for a state', async () => {
-      useSelectedLocationStore.setState({
-        selected: {
-          ...mumbai,
-          id: 19,
-          name: 'Gujarat',
-          level: 'state',
-          admin1: 'Gujarat',
-          representativeNote:
-            'Representative point: state capital (Gandhinagar). Not a state-wide average.',
-        },
-      });
+      useSelectedLocationStore.setState({ selected: gujarat });
       renderHome();
 
-      expect(await screen.findByText('Gujarat, IN')).toBeOnTheScreen();
       expect(
-        screen.getByText(
+        await screen.findByText(
           'State · Representative point: state capital (Gandhinagar). Not a state-wide average.'
         )
       ).toBeOnTheScreen();
-    });
-
-    it('says the numbers are sample values for every place', async () => {
-      useSelectedLocationStore.setState({ selected: mumbai });
-      renderHome();
-
-      expect(
-        await screen.findByText(/the same for every place/)
-      ).toBeOnTheScreen();
+      expect(mockedSummary).toHaveBeenCalledWith(19, expect.anything());
     });
 
     it('opens Explore from the Change button', async () => {
       const { navigate } = renderHome();
-      await screen.findByText('27.4 °C');
+      await screen.findByText('29.4 °C');
 
       fireEvent.press(screen.getByRole('button', { name: 'Change' }));
 
