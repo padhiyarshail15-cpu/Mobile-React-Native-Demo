@@ -132,6 +132,7 @@ Shared `SourceBadge`/`DataTypeTag`/`ResolutionNote` components must show: source
 ### Week 4 — History
 
 - **W4D2 Wed 9 Dec** — Chart library spike on RN 0.88 (both platforms); History screen skeleton + `useTimeseriesQuery` (keyed by variable/range/granularity; `keepPreviousData` so period chips don't flash a loader).
+  - _Outcome:_ `react-native-gifted-charts` (+ `tslib`) added; `useTimeseriesQuery` and a yearly chart per available variable on the History tab. Gaps break the line instead of dropping to zero. The chart measures its own width and reserves room for the y-axis. Only every fifth year is labelled; the first and last labels are aligned inside the plot so they are not clipped. Checked on the iOS simulator.
 - **W4D3 Thu 10 Dec** — Charts for temperature, rainfall, humidity, solar; Monthly/Yearly toggle; period chips (1Y, 5Y, 10Y, All, Custom); axis units; baseline line; key takeaway card.
 - **W4D4 Fri 11 Dec** — Metric Details screen (expandable cards, min/max/range, Data Source section with NASA POWER link, last updated), "Data not available" state, gaps for missing years, tests (ranges, units, mapping).
 - **W4D5 Mon 14 Dec** — (buffer) polish; M3 check.
