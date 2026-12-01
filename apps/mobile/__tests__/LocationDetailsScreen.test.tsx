@@ -179,14 +179,21 @@ describe('LocationDetailsScreen', () => {
       ).toBeOnTheScreen();
     });
 
-    it('asks for the yearly series of each available variable', async () => {
+    it('asks for the last ten years of each available variable, yearly', async () => {
       mockedIndicators.mockResolvedValue(
         withUnavailable(ahmedabadIndicators, 'solar')
       );
       await openHistory();
 
+      const currentYear = new Date().getUTCFullYear();
       expect(mockedTimeseries).toHaveBeenCalledWith(
-        { locationId: 1, variable: 'temperature', granularity: 'year' },
+        {
+          locationId: 1,
+          variable: 'temperature',
+          granularity: 'year',
+          from: currentYear - 9,
+          to: currentYear,
+        },
         expect.anything()
       );
       expect(mockedTimeseries).toHaveBeenCalledTimes(4);
@@ -194,6 +201,103 @@ describe('LocationDetailsScreen', () => {
         expect.objectContaining({ variable: 'solar' }),
         expect.anything()
       );
+    });
+
+    it('draws the baseline and says what the dashed line is', async () => {
+      await openHistory();
+
+      expect(
+        screen.getAllByText('Dashed line: 1991–2020 average.').length
+      ).toBeGreaterThan(0);
+    });
+
+    it('gives a yearly takeaway against the baseline', async () => {
+      await openHistory();
+
+      expect(
+        screen.getAllByText('Highest 2023: 28.4 °C. Lowest 2019: 27.9 °C.')
+          .length
+      ).toBeGreaterThan(0);
+      expect(
+        screen.getAllByText(/^Latest 2023 is \+0\.[78] °C vs 1991–2020\.$/)
+          .length
+      ).toBeGreaterThan(0);
+    });
+
+    it('asks for the chosen chip range when 5Y is pressed', async () => {
+      await openHistory();
+      fireEvent.press(screen.getByRole('button', { name: '5Y' }));
+
+      const currentYear = new Date().getUTCFullYear();
+      await waitFor(() =>
+        expect(mockedTimeseries).toHaveBeenCalledWith(
+          expect.objectContaining({
+            granularity: 'year',
+            from: currentYear - 4,
+            to: currentYear,
+          }),
+          expect.anything()
+        )
+      );
+    });
+
+    it('Monthly shows the latest 12 months that have data', async () => {
+      await openHistory();
+
+      // Two years of months, but the last two months have no data yet.
+      const points = Array.from({ length: 24 }, (_, index) => {
+        const value = index < 22 ? 20 + index : null;
+        return {
+          period: `${2025 + Math.floor(index / 12)}-${String(
+            (index % 12) + 1
+          ).padStart(2, '0')}`,
+          value,
+          status: value === null ? ('missing' as const) : ('ok' as const),
+          monthsWithData: value === null ? 0 : 1,
+          completeness: value === null ? 0 : 100,
+        };
+      });
+      mockedTimeseries.mockResolvedValue({
+        ...ahmedabadTemperatureSeries,
+        granularity: 'month',
+        points,
+      });
+      fireEvent.press(screen.getByRole('button', { name: 'Monthly' }));
+
+      const currentYear = new Date().getUTCFullYear();
+      await waitFor(() =>
+        expect(mockedTimeseries).toHaveBeenCalledWith(
+          expect.objectContaining({
+            granularity: 'month',
+            from: currentYear - 1,
+            to: currentYear,
+          }),
+          expect.anything()
+        )
+      );
+      expect(
+        (
+          await screen.findAllByText(
+            'Showing Nov 2025 – Oct 2026, ending at the latest month with data.'
+          )
+        ).length
+      ).toBeGreaterThan(0);
+      expect(
+        screen.getByText('Monthly values for the latest 12 months.')
+      ).toBeOnTheScreen();
+      expect(screen.queryByText('Dashed line: 1991–2020 average.')).toBeNull();
+    });
+
+    it('explains a bad custom range and asks for nothing new', async () => {
+      await openHistory();
+      fireEvent.press(screen.getByRole('button', { name: 'Custom' }));
+      fireEvent.changeText(screen.getByLabelText('From year'), '2010');
+      fireEvent.changeText(screen.getByLabelText('To year'), '2000');
+
+      expect(
+        screen.getByText('From must be on or before To.')
+      ).toBeOnTheScreen();
+      expect(screen.queryByText('Loading chart…')).not.toBeOnTheScreen();
     });
 
     it('says the chart could not be loaded when the series fails', async () => {

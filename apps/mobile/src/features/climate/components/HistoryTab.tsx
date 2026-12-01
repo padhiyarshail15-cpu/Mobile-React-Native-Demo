@@ -1,10 +1,21 @@
+import { useState } from 'react';
+
 import { View } from 'react-native';
 
 import { Card, Text } from '@repo/ui';
 
-import { formatAnomaly, formatMetric, formatMonthNumber } from '../format';
+import { MONTHS_SHOWN, trailingMonths } from '../chartData';
+import {
+  formatAnomaly,
+  formatMetric,
+  formatMonthNumber,
+  formatYearMonth,
+} from '../format';
+import { DEFAULT_PERIOD, isMonthly, resolvePeriod } from '../periodRange';
+import type { PeriodRange, PeriodSelection } from '../periodRange';
 import { VARIABLE_META, unavailableMessage } from '../present';
 import { useTimeseriesQuery } from '../queries';
+import { takeawayLines } from '../takeaway';
 import { CLIMATE_VARIABLES } from '../types';
 import type {
   ClimateIndicators,
@@ -14,6 +25,7 @@ import type {
 
 import { DetailRow } from './DetailRow';
 import { useStyles } from './DetailsTabs.styles';
+import { PeriodControls } from './PeriodControls';
 import { TimeseriesChart } from './TimeseriesChart';
 
 type HistoryTabProps = {
@@ -22,17 +34,30 @@ type HistoryTabProps = {
 
 export function HistoryTab({ data }: HistoryTabProps) {
   const styles = useStyles();
+  const [selection, setSelection] = useState<PeriodSelection>(DEFAULT_PERIOD);
+  // Partial years end at the current year, so they show as gaps.
+  const result = resolvePeriod(selection, new Date().getUTCFullYear());
+  const range = result.ok ? result.range : null;
+
   return (
     <View style={styles.section}>
       <Text variant="caption" muted>
-        {`Each year is compared with the ${data.baseline.period} baseline.`}
+        {isMonthly(selection)
+          ? 'Monthly values for the latest 12 months.'
+          : `Each year is compared with the ${data.baseline.period} baseline.`}
       </Text>
+      <PeriodControls
+        selection={selection}
+        onChange={setSelection}
+        message={result.ok ? null : result.message}
+      />
       {CLIMATE_VARIABLES.map(name => (
         <VariableHistory
           key={name}
           locationId={data.location.id}
           variable={data.variables[name]}
           baseline={data.baseline.period}
+          range={range}
         />
       ))}
     </View>
@@ -43,12 +68,14 @@ type VariableHistoryProps = {
   locationId: number;
   variable: VariableIndicator;
   baseline: string;
+  range: PeriodRange | null;
 };
 
 function VariableHistory({
   locationId,
   variable,
   baseline,
+  range,
 }: VariableHistoryProps) {
   const styles = useStyles();
   const { label, decimals, anomalyDecimals } = VARIABLE_META[variable.variable];
@@ -130,6 +157,7 @@ function VariableHistory({
         locationId={locationId}
         variable={variable.variable}
         color={VARIABLE_META[variable.variable].color}
+        range={range}
       />
     </Card>
   );
@@ -139,13 +167,45 @@ type VariableChartProps = {
   locationId: number;
   variable: ClimateVariable;
   color: string;
+  range: PeriodRange | null;
 };
 
-function VariableChart({ locationId, variable, color }: VariableChartProps) {
+function VariableChart({
+  locationId,
+  variable,
+  color,
+  range,
+}: VariableChartProps) {
+  if (!range) {
+    return null;
+  }
+  return (
+    <RangeChart
+      locationId={locationId}
+      variable={variable}
+      color={color}
+      range={range}
+    />
+  );
+}
+
+function RangeChart({
+  locationId,
+  variable,
+  color,
+  range,
+}: {
+  locationId: number;
+  variable: ClimateVariable;
+  color: string;
+  range: PeriodRange;
+}) {
   const query = useTimeseriesQuery({
     locationId,
     variable,
-    granularity: 'year',
+    granularity: range.granularity,
+    from: range.from,
+    to: range.to,
   });
 
   if (query.isError) {
@@ -162,5 +222,53 @@ function VariableChart({ locationId, variable, color }: VariableChartProps) {
       </Text>
     );
   }
-  return <TimeseriesChart points={query.data.points} color={color} />;
+
+  const { granularity, baseline } = query.data;
+  // Monthly charts show the latest 12 months that have data, whatever years were fetched.
+  const points =
+    granularity === 'month'
+      ? trailingMonths(query.data.points, MONTHS_SHOWN)
+      : query.data.points;
+  // The baseline is one yearly value, so it is only drawn on yearly charts.
+  const baselineValue = granularity === 'year' ? baseline?.value ?? null : null;
+  const { decimals, anomalyDecimals } = VARIABLE_META[variable];
+  const takeaways = takeawayLines({
+    points,
+    granularity,
+    unit: query.data.unit,
+    decimals,
+    anomalyDecimals,
+    baseline: baseline
+      ? { period: baseline.period, value: baseline.value }
+      : null,
+  });
+
+  return (
+    <>
+      <TimeseriesChart
+        points={points}
+        color={color}
+        granularity={granularity}
+        baseline={baselineValue}
+        fromZero={VARIABLE_META[variable].chartFromZero}
+      />
+      {granularity === 'month' && points.length > 0 ? (
+        <Text variant="caption" muted>
+          {`Showing ${formatYearMonth(points[0].period)} – ${formatYearMonth(
+            points[points.length - 1].period
+          )}, ending at the latest month with data.`}
+        </Text>
+      ) : null}
+      {baselineValue !== null && baseline ? (
+        <Text variant="caption" muted>
+          {`Dashed line: ${baseline.period} average.`}
+        </Text>
+      ) : null}
+      {takeaways.map(line => (
+        <Text key={line} variant="caption" muted>
+          {line}
+        </Text>
+      ))}
+    </>
+  );
 }
