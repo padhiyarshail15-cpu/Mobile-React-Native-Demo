@@ -1,6 +1,7 @@
 import type {
   ClimateIndicators,
   ClimateSummary,
+  ClimateTimeseries,
   ClimateVariable,
 } from '~/features/climate/types';
 
@@ -12,6 +13,66 @@ import summaryJson from './fixtures/ahmedabad-summary.json';
 export const ahmedabadSummary = summaryJson as unknown as ClimateSummary;
 export const ahmedabadIndicators =
   indicatorsJson as unknown as ClimateIndicators;
+
+// Hand-written, in the API's shape, so a gap (partial and missing years) is always present.
+// Not captured from the API.
+export const ahmedabadTemperatureSeries: ClimateTimeseries = {
+  location: {
+    id: 1,
+    name: 'Ahmedabad',
+    level: 'city',
+    representativeNote: null,
+  },
+  variable: 'temperature',
+  unit: '°C',
+  granularity: 'year',
+  from: 2019,
+  to: 2023,
+  baseline: { period: '1991–2020', value: 27.65, years: 30 },
+  points: [
+    {
+      period: '2019',
+      value: 27.9,
+      status: 'ok',
+      monthsWithData: 12,
+      completeness: 100,
+    },
+    {
+      period: '2020',
+      value: 28.1,
+      status: 'ok',
+      monthsWithData: 12,
+      completeness: 100,
+    },
+    {
+      period: '2021',
+      value: null,
+      status: 'partial',
+      monthsWithData: 4,
+      completeness: 33.3,
+    },
+    {
+      period: '2022',
+      value: null,
+      status: 'missing',
+      monthsWithData: 0,
+      completeness: 0,
+    },
+    {
+      period: '2023',
+      value: 28.4,
+      status: 'ok',
+      monthsWithData: 12,
+      completeness: 100,
+    },
+  ],
+  stats: {
+    min: { period: '2019', value: 27.9 },
+    max: { period: '2023', value: 28.4 },
+    range: 0.5,
+  },
+  provenance: null,
+};
 
 // A copy where one variable has no data, as the API sends it.
 export function withUnavailable<T extends ClimateSummary | ClimateIndicators>(

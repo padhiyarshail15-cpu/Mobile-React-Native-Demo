@@ -1,3 +1,4 @@
+import type { TimeseriesParams } from '~/features/climate/types';
 import type { Coordinates, LocationLevel } from '~/features/locations/types';
 
 export interface LocationSearchFilters {
@@ -20,5 +21,7 @@ export const queryKeys = {
       ['climate', 'summary', locationId] as const,
     indicators: (locationId: number) =>
       ['climate', 'indicators', locationId] as const,
+    timeseries: (params: TimeseriesParams) =>
+      ['climate', 'timeseries', params] as const,
   },
 };

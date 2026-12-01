@@ -3,7 +3,10 @@ import { Linking, Share } from 'react-native';
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 
 import { ApiError } from '../src/api/errorMapper';
-import { getClimateIndicators } from '../src/features/climate/climateService';
+import {
+  getClimateIndicators,
+  getClimateTimeseries,
+} from '../src/features/climate/climateService';
 import { useSavedStore } from '../src/features/locations/savedStore';
 import type { Location } from '../src/features/locations/types';
 import LocationDetailsScreen, {
@@ -11,6 +14,7 @@ import LocationDetailsScreen, {
 } from '../src/screens/LocationDetailsScreen';
 import {
   ahmedabadIndicators,
+  ahmedabadTemperatureSeries,
   withUnavailable,
 } from '../src/test-utils/climateFixtures';
 import { renderWithProviders } from '../src/test-utils/renderWithProviders';
@@ -22,10 +26,14 @@ jest.mock(
 
 jest.mock('../src/features/climate/climateService', () => ({
   getClimateIndicators: jest.fn(),
+  getClimateTimeseries: jest.fn(),
 }));
 
 const mockedIndicators = getClimateIndicators as jest.MockedFunction<
   typeof getClimateIndicators
+>;
+const mockedTimeseries = getClimateTimeseries as jest.MockedFunction<
+  typeof getClimateTimeseries
 >;
 
 const ahmedabad: Location = {
@@ -60,6 +68,8 @@ describe('LocationDetailsScreen', () => {
   beforeEach(() => {
     mockedIndicators.mockReset();
     mockedIndicators.mockResolvedValue(ahmedabadIndicators);
+    mockedTimeseries.mockReset();
+    mockedTimeseries.mockResolvedValue(ahmedabadTemperatureSeries);
     useSavedStore.setState({ saved: [] });
   });
 
@@ -130,6 +140,9 @@ describe('LocationDetailsScreen', () => {
     async function openHistory() {
       renderDetails();
       fireEvent.press(await screen.findByRole('button', { name: 'History' }));
+      await waitFor(() =>
+        expect(screen.queryAllByText('Loading chart…')).toHaveLength(0)
+      );
     }
 
     it('shows the last complete year against the baseline', async () => {
@@ -164,6 +177,32 @@ describe('LocationDetailsScreen', () => {
           'The 1991–2020 baseline needs every year complete, and some are missing here.'
         )
       ).toBeOnTheScreen();
+    });
+
+    it('asks for the yearly series of each available variable', async () => {
+      mockedIndicators.mockResolvedValue(
+        withUnavailable(ahmedabadIndicators, 'solar')
+      );
+      await openHistory();
+
+      expect(mockedTimeseries).toHaveBeenCalledWith(
+        { locationId: 1, variable: 'temperature', granularity: 'year' },
+        expect.anything()
+      );
+      expect(mockedTimeseries).toHaveBeenCalledTimes(4);
+      expect(mockedTimeseries).not.toHaveBeenCalledWith(
+        expect.objectContaining({ variable: 'solar' }),
+        expect.anything()
+      );
+    });
+
+    it('says the chart could not be loaded when the series fails', async () => {
+      mockedTimeseries.mockRejectedValue(new Error('network down'));
+      await openHistory();
+
+      expect(
+        (await screen.findAllByText('The chart could not be loaded.')).length
+      ).toBeGreaterThan(0);
     });
   });
 

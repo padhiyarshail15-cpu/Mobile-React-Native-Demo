@@ -6736,6 +6736,17 @@ __metadata:
   languageName: node
   linkType: hard
 
+"gifted-charts-core@npm:0.1.85":
+  version: 0.1.85
+  resolution: "gifted-charts-core@npm:0.1.85"
+  peerDependencies:
+    react: "*"
+    react-native: "*"
+    react-native-svg: "*"
+  checksum: 10c0/7df648df4f9099378d1743a4e9970d4f374cbcd6d4f16d6c199658bb5f6d7734a8c89b339fbf3d1e7b3120fc90e2805a56cb80d7e2b0ee0b0da8ac8a232f88b4
+  languageName: node
+  linkType: hard
+
 "glob-parent@npm:^5.1.2":
   version: 5.1.2
   resolution: "glob-parent@npm:5.1.2"
@@ -8993,10 +9004,12 @@ __metadata:
     react: "npm:19.3.0"
     react-native: "npm:0.88.1"
     react-native-config: "npm:^1.7.2"
+    react-native-gifted-charts: "npm:^1.4.83"
     react-native-safe-area-context: "npm:^5.5.2"
     react-native-screens: "npm:^4.30.1"
     react-native-svg: "npm:^15.16.1"
     react-test-renderer: "npm:19.3.0"
+    tslib: "npm:^2.9.1"
     typescript: "npm:^6.0.3"
     zustand: "npm:^5.1.0"
   languageName: unknown
@@ -9941,6 +9954,26 @@ __metadata:
     react-native-windows:
       optional: true
   checksum: 10c0/2c414826632e465e080b426b64e20dd540dd639597cb81ff58d840e715b3cee25998c3a392bd37023f0353e036de343f26c31255cc3f17f7733d7d1821de6d13
+  languageName: node
+  linkType: hard
+
+"react-native-gifted-charts@npm:^1.4.83":
+  version: 1.4.83
+  resolution: "react-native-gifted-charts@npm:1.4.83"
+  dependencies:
+    gifted-charts-core: "npm:0.1.85"
+  peerDependencies:
+    expo-linear-gradient: "*"
+    react: "*"
+    react-native: "*"
+    react-native-linear-gradient: "*"
+    react-native-svg: "*"
+  peerDependenciesMeta:
+    expo-linear-gradient:
+      optional: true
+    react-native-linear-gradient:
+      optional: true
+  checksum: 10c0/7591c7e89c3a8de6d99b1526ed16f03df0f9122d5b2414b4e51342863529ddfd4217fe476e56eb776f662d658b745968581c628b279d76fa87f1cd4ad588f3e9
   languageName: node
   linkType: hard
 
@@ -11260,6 +11293,13 @@ __metadata:
     minimist: "npm:^1.2.6"
     strip-bom: "npm:^3.0.0"
   checksum: 10c0/5b4f301a2b7a3766a986baf8fc0e177eb80bdba6e396792ff92dc23b5bca8bb279fc96517dcaaef63a3b49bebc6c4c833653ec58155780bc906bdbcf7dda0ef5
+  languageName: node
+  linkType: hard
+
+"tslib@npm:^2.9.1":
+  version: 2.9.1
+  resolution: "tslib@npm:2.9.1"
+  checksum: 10c0/8ff46e7a4d19fa62c23483c89cf5ccc3906e742ef6e6d60bd3826b686143b300b4f6f04161cc1cf31a6b11fe70e1058ae4d4e4a108b5c68326d469684736a83c
   languageName: node
   linkType: hard
 
