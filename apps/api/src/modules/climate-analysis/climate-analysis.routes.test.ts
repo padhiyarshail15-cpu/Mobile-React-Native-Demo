@@ -55,6 +55,11 @@ function setup() {
       .mockResolvedValue(
         new Map<ClimateVariable, MonthValue[]>([['temperature', months()]])
       ),
+    monthlyObservationsForVariable: jest
+      .fn()
+      .mockImplementation(async (_id, variable: ClimateVariable) =>
+        variable === 'temperature' ? months() : []
+      ),
     retrievalInfo: jest.fn().mockResolvedValue(
       new Map([
         [
@@ -224,5 +229,152 @@ describe('GET /api/v1/climate/summary', () => {
     expect(
       (await request(app).get('/api/v1/climate/summary?locationId=x')).status
     ).toBe(400);
+  });
+});
+
+describe('GET /api/v1/climate/timeseries', () => {
+  it('returns one point per year, with the baseline and the min, max and range', async () => {
+    const { app, repository } = setup();
+
+    const res = await request(app).get(
+      '/api/v1/climate/timeseries?locationId=1&variable=temperature&from=2024&to=2025'
+    );
+
+    expect(res.status).toBe(200);
+    expect(res.body.meta).toEqual({});
+    expect(res.body.data).toMatchObject({
+      location: ahmedabad,
+      variable: 'temperature',
+      unit: '°C',
+      granularity: 'year',
+      from: 2024,
+      to: 2025,
+      baseline: { period: '1991–2020', value: 20, years: 30 },
+      stats: {
+        min: { period: '2024', value: 20 },
+        max: { period: '2025', value: 21 },
+        range: 1,
+      },
+    });
+    expect(res.body.data.points).toEqual([
+      {
+        period: '2024',
+        value: 20,
+        status: 'ok',
+        monthsWithData: 12,
+        completeness: 100,
+      },
+      {
+        period: '2025',
+        value: 21,
+        status: 'ok',
+        monthsWithData: 12,
+        completeness: 100,
+      },
+    ]);
+    expect(res.body.data.provenance).toMatchObject({
+      sourceName: 'NASA POWER',
+      periodStart: '2024-01',
+      periodEnd: '2025-12',
+      baseline: '1991–2020',
+    });
+    // The baseline years are always loaded, even though the caller only asked for 2024-2025.
+    expect(repository.monthlyObservationsForVariable).toHaveBeenCalledWith(
+      1,
+      'temperature',
+      1991,
+      2025
+    );
+  });
+
+  it('returns one point per month when granularity=month', async () => {
+    const { app } = setup();
+
+    const { body } = await request(app).get(
+      '/api/v1/climate/timeseries?locationId=1&variable=temperature&granularity=month&from=2025&to=2025'
+    );
+
+    expect(body.data.granularity).toBe('month');
+    expect(body.data.points).toHaveLength(12);
+    expect(body.data.points[0]).toEqual({
+      period: '2025-01',
+      value: 21,
+      status: 'ok',
+      monthsWithData: 1,
+      completeness: 100,
+    });
+  });
+
+  it('defaults from to 1981 and to to the current year', async () => {
+    const { app } = setup();
+
+    const { body } = await request(app).get(
+      '/api/v1/climate/timeseries?locationId=1&variable=temperature'
+    );
+
+    expect(body.data.granularity).toBe('year');
+    expect(body.data.from).toBe(1981);
+    expect(body.data.to).toBe(new Date().getUTCFullYear());
+    expect(body.data.points[0].period).toBe('1981');
+  });
+
+  it('gives a variable with no stored data empty points, no stats and no baseline', async () => {
+    const { app } = setup();
+
+    const { body } = await request(app).get(
+      '/api/v1/climate/timeseries?locationId=1&variable=wind&from=2024&to=2025'
+    );
+
+    expect(body.data.baseline).toBeNull();
+    expect(body.data.stats).toBeNull();
+    expect(body.data.provenance.periodStart).toBeNull();
+    expect(body.data.points.map((p: { status: string }) => p.status)).toEqual([
+      'missing',
+      'missing',
+    ]);
+    expect(body.data.points[0].value).toBeNull();
+  });
+
+  it('returns 404 LOCATION_NOT_FOUND for an unknown location', async () => {
+    const { app, repository } = setup();
+    repository.findLocation.mockResolvedValue(null);
+
+    const res = await request(app).get(
+      '/api/v1/climate/timeseries?locationId=999&variable=temperature&from=2024&to=2025'
+    );
+
+    expect(res.status).toBe(404);
+    expect(res.body.error.code).toBe('LOCATION_NOT_FOUND');
+  });
+
+  it('returns 400 INVALID_RANGE when from is after to, without touching the database', async () => {
+    const { app, repository } = setup();
+
+    const res = await request(app).get(
+      '/api/v1/climate/timeseries?locationId=1&variable=temperature&from=2024&to=2020'
+    );
+
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe('INVALID_RANGE');
+    expect(repository.findLocation).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    '?locationId=1&variable=pressure',
+    '?locationId=1',
+    '?locationId=1&variable=temperature&granularity=week',
+    '?locationId=1&variable=temperature&from=81',
+    '?locationId=1&variable=temperature&from=1980',
+    '?locationId=1&variable=temperature&to=2101',
+    '?locationId=1&variable=temperature&from=abcd',
+    '?locationId=1&variable=temperature&from=2020&from=2021',
+  ])('returns 400 VALIDATION_ERROR for %j', async query => {
+    const { app, repository } = setup();
+
+    const res = await request(app).get(`/api/v1/climate/timeseries${query}`);
+
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe('VALIDATION_ERROR');
+    expect(repository.findLocation).not.toHaveBeenCalled();
   });
 });

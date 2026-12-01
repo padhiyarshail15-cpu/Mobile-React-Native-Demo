@@ -72,6 +72,30 @@ describe('monthlyObservations', () => {
   });
 });
 
+describe('monthlyObservationsForVariable', () => {
+  it('filters by place, provider, variable and the year range, and converts values', async () => {
+    const { db, query } = fakeDb([
+      { year: 2024, month: 1, value: '17.49' },
+      { year: 2024, month: 2, value: null },
+    ]);
+
+    const months = await createClimateAnalysisRepository(
+      db
+    ).monthlyObservationsForVariable(1, 'temperature', 2024, 2025);
+
+    expect(months).toEqual([
+      { year: 2024, month: 1, value: 17.49 },
+      { year: 2024, month: 2, value: null },
+    ]);
+    const [sql, params] = query.mock.calls[0];
+    expect(sql).toContain("o.granularity = 'month'");
+    expect(sql).toContain('d.variable = $3');
+    expect(sql).toContain('o.period_start >= make_date($4::int, 1, 1)');
+    expect(sql).toContain('o.period_start <  make_date($5::int + 1, 1, 1)');
+    expect(params).toEqual([1, 'NASA POWER', 'temperature', 2024, 2025]);
+  });
+});
+
 describe('listDatasets and retrievalInfo', () => {
   it('maps dataset columns to camelCase and filters on the provider', async () => {
     const { db, query } = fakeDb([

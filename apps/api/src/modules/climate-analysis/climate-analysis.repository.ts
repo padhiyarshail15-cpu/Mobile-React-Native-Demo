@@ -15,6 +15,13 @@ export interface ClimateAnalysisRepository {
   monthlyObservations(
     locationId: number
   ): Promise<Map<ClimateVariable, MonthValue[]>>;
+  // The stored months of one variable for one place, for years fromYear to toYear (both included).
+  monthlyObservationsForVariable(
+    locationId: number,
+    variable: ClimateVariable,
+    fromYear: number,
+    toYear: number
+  ): Promise<MonthValue[]>;
   // When each variable was last downloaded for this place, and with which provider version.
   retrievalInfo(
     locationId: number
@@ -44,6 +51,12 @@ interface DatasetRow {
 
 interface ObservationRow {
   variable: ClimateVariable;
+  year: number;
+  month: number;
+  value: string | null;
+}
+
+interface MonthRow {
   year: number;
   month: number;
   value: string | null;
@@ -126,6 +139,35 @@ export function createClimateAnalysisRepository(
         byVariable.set(row.variable, months);
       }
       return byVariable;
+    },
+
+    async monthlyObservationsForVariable(
+      locationId,
+      variable,
+      fromYear,
+      toYear
+    ) {
+      // make_date(year, 1, 1) and "next year's January" give a half-open range that covers whole years.
+      const { rows } = await db.query<MonthRow>(
+        `SELECT EXTRACT(YEAR FROM o.period_start)::int  AS year,
+                EXTRACT(MONTH FROM o.period_start)::int AS month,
+                o.value
+           FROM climate_observations o
+           JOIN datasets d ON d.id = o.dataset_id
+          WHERE o.location_id = $1
+            AND o.granularity = 'month'
+            AND d.provider = $2
+            AND d.variable = $3
+            AND o.period_start >= make_date($4::int, 1, 1)
+            AND o.period_start <  make_date($5::int + 1, 1, 1)
+          ORDER BY o.period_start`,
+        [locationId, NASA_POWER_PROVIDER, variable, fromYear, toYear]
+      );
+      return rows.map(row => ({
+        year: row.year,
+        month: row.month,
+        value: row.value === null ? null : Number(row.value),
+      }));
     },
 
     async retrievalInfo(locationId) {

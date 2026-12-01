@@ -18,6 +18,7 @@ const unusedLocations: LocationsService = {
 const unusedClimate: ClimateAnalysisService = {
   indicators: jest.fn(),
   summary: jest.fn(),
+  timeseries: jest.fn(),
 };
 
 function buildApp(corsOrigins: string[] = []) {

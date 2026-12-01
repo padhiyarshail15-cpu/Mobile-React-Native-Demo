@@ -15,6 +15,7 @@ import type {
   ClimateIndicators,
   ClimateSummary,
   DatasetInfo,
+  Provenance,
   RetrievalInfo,
   SummaryIndicator,
   VariableIndicator,
@@ -26,6 +27,33 @@ export interface IndicatorInput {
   datasets: DatasetInfo[];
   observations: Map<ClimateVariable, MonthValue[]>;
   retrieval: Map<ClimateVariable, RetrievalInfo>;
+}
+
+// Where a variable's numbers came from. `period` is the first and last real month that is shown.
+export function buildProvenance(
+  dataset: DatasetInfo | undefined,
+  period: { periodStart: string | null; periodEnd: string | null },
+  fetched: RetrievalInfo | undefined
+): Provenance | null {
+  if (!dataset) {
+    return null;
+  }
+  return {
+    sourceName: NASA_POWER_PROVIDER,
+    sourceUrl: dataset.sourceUrl,
+    variable: dataset.name,
+    sourceUnit: dataset.unit,
+    dataType: dataset.dataType,
+    spatialResolution: dataset.spatialResolution,
+    periodStart: period.periodStart,
+    periodEnd: period.periodEnd,
+    baseline: BASELINE_LABEL,
+    retrievedAt: fetched ? fetched.retrievedAt.toISOString() : null,
+    providerVersion: fetched ? fetched.providerVersion : null,
+    limitations: dataset.limitations,
+    licence: dataset.licence,
+    attribution: dataset.attribution,
+  };
 }
 
 // Pure assembly: stored rows in, the full answer (numbers + where they came from) out.
@@ -47,24 +75,11 @@ export function buildIndicators({
 
     variables[variable] = {
       ...analysis,
-      provenance: dataset
-        ? {
-            sourceName: NASA_POWER_PROVIDER,
-            sourceUrl: dataset.sourceUrl,
-            variable: dataset.name,
-            sourceUnit: dataset.unit,
-            dataType: dataset.dataType,
-            spatialResolution: dataset.spatialResolution,
-            periodStart: analysis.firstMonth,
-            periodEnd: analysis.latestMonth,
-            baseline: BASELINE_LABEL,
-            retrievedAt: fetched ? fetched.retrievedAt.toISOString() : null,
-            providerVersion: fetched ? fetched.providerVersion : null,
-            limitations: dataset.limitations,
-            licence: dataset.licence,
-            attribution: dataset.attribution,
-          }
-        : null,
+      provenance: buildProvenance(
+        dataset,
+        { periodStart: analysis.firstMonth, periodEnd: analysis.latestMonth },
+        fetched
+      ),
     };
   }
 
