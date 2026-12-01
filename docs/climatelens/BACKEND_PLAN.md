@@ -108,6 +108,7 @@ RATE_LIMIT_ASK_PER_DAY=
 ### Week 4
 
 - **W4D1 Tue 8 Dec** — `/timeseries`: validate variable/from/to/granularity (month|year), gap flags, completeness %, indexes, min/max/range; tests for ranges, units, missing years.
+  - _Outcome:_ `GET /api/v1/climate/timeseries` built (year/month points, partial years `null`, baseline shared with `/summary`); see `learn/12-timeseries.md`.
 
 ### Week 5
 
