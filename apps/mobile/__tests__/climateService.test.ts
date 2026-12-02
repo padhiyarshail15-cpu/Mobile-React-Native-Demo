@@ -2,10 +2,12 @@ import { apiGet } from '../src/api/httpClient';
 import {
   getClimateIndicators,
   getClimateSummary,
+  getClimateTimeseries,
 } from '../src/features/climate/climateService';
 import {
   ahmedabadIndicators,
   ahmedabadSummary,
+  ahmedabadTemperatureSeries,
 } from '../src/test-utils/climateFixtures';
 
 jest.mock('../src/api/httpClient', () => ({ apiGet: jest.fn() }));
@@ -35,6 +37,37 @@ describe('climateService', () => {
     expect(mockedApiGet).toHaveBeenCalledWith('/climate/indicators', {
       params: { locationId: 7 },
       signal: undefined,
+    });
+  });
+
+  it('asks /climate/timeseries for one variable and passes the range through', async () => {
+    mockedApiGet.mockResolvedValue({
+      data: ahmedabadTemperatureSeries,
+      meta: {},
+    });
+    const signal = new AbortController().signal;
+
+    const result = await getClimateTimeseries(
+      {
+        locationId: 1,
+        variable: 'temperature',
+        granularity: 'year',
+        from: 2019,
+        to: 2023,
+      },
+      signal
+    );
+
+    expect(result).toBe(ahmedabadTemperatureSeries);
+    expect(mockedApiGet).toHaveBeenCalledWith('/climate/timeseries', {
+      params: {
+        locationId: 1,
+        variable: 'temperature',
+        granularity: 'year',
+        from: 2019,
+        to: 2023,
+      },
+      signal,
     });
   });
 });

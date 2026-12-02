@@ -1,8 +1,13 @@
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 
 import { queryKeys } from '~/api/queryKeys';
 
-import { getClimateIndicators, getClimateSummary } from './climateService';
+import {
+  getClimateIndicators,
+  getClimateSummary,
+  getClimateTimeseries,
+} from './climateService';
+import type { TimeseriesParams } from './types';
 
 // The location id is in the key, so each place has its own cache entry.
 // `locationId: null` means "nothing chosen": the query stays off instead of asking the API.
@@ -18,5 +23,15 @@ export function useClimateIndicatorsQuery(locationId: number) {
   return useQuery({
     queryKey: queryKeys.climate.indicators(locationId),
     queryFn: ({ signal }) => getClimateIndicators(locationId, signal),
+  });
+}
+
+// Keeps the previous series on screen while a new variable, range or granularity loads,
+// so a period chip does not flash a spinner.
+export function useTimeseriesQuery(params: TimeseriesParams) {
+  return useQuery({
+    queryKey: queryKeys.climate.timeseries(params),
+    queryFn: ({ signal }) => getClimateTimeseries(params, signal),
+    placeholderData: keepPreviousData,
   });
 }

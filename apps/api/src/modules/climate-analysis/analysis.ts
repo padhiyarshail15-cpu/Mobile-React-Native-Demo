@@ -47,8 +47,8 @@ const MONTH_NAMES = [
   'Dec',
 ];
 
-const ALL_MONTHS = Array.from({ length: 12 }, (_, i) => i + 1);
-const BASELINE_YEARS = Array.from(
+export const ALL_MONTHS = Array.from({ length: 12 }, (_, i) => i + 1);
+export const BASELINE_YEARS = Array.from(
   { length: BASELINE_END_YEAR - BASELINE_START_YEAR + 1 },
   (_, i) => BASELINE_START_YEAR + i
 );

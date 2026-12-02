@@ -15,6 +15,9 @@ interface VariableMeta {
   // Digits shown for an anomaly or a trend. Wind and solar move by hundredths, which one digit would hide.
   anomalyDecimals: number;
   color: string;
+  // Amounts (rain, sunshine) are charted from zero. The others zoom to their range, because a
+  // 1 °C change would otherwise be a flat line on a 0 to 30 axis.
+  chartFromZero: boolean;
 }
 
 export const VARIABLE_META: Record<ClimateVariable, VariableMeta> = {
@@ -23,30 +26,35 @@ export const VARIABLE_META: Record<ClimateVariable, VariableMeta> = {
     decimals: 1,
     anomalyDecimals: 1,
     color: colors.temperature,
+    chartFromZero: false,
   },
   precipitation: {
     label: 'Rain',
     decimals: 0,
     anomalyDecimals: 0,
     color: colors.precipitation,
+    chartFromZero: true,
   },
   humidity: {
     label: 'Humidity',
     decimals: 0,
     anomalyDecimals: 1,
     color: colors.humidity,
+    chartFromZero: false,
   },
   wind: {
     label: 'Wind',
     decimals: 1,
     anomalyDecimals: 2,
     color: colors.accent,
+    chartFromZero: false,
   },
   solar: {
     label: 'Solar',
     decimals: 1,
     anomalyDecimals: 2,
     color: colors.solar,
+    chartFromZero: true,
   },
 };
 

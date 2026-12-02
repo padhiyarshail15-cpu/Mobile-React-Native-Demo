@@ -108,6 +108,8 @@ RATE_LIMIT_ASK_PER_DAY=
 ### Week 4
 
 - **W4D1 Tue 8 Dec** — `/timeseries`: validate variable/from/to/granularity (month|year), gap flags, completeness %, indexes, min/max/range; tests for ranges, units, missing years.
+  - _Outcome:_ `GET /api/v1/climate/timeseries` built (year/month points, partial years `null`, baseline shared with `/summary`); see `learn/12-timeseries.md`.
+  - _Addition (W4D4):_ monthly series also return `baseline.monthly`, the 12 calendar-month baselines (each month's mean over 1991–2020; rain as the mean monthly total). It reuses the rows already loaded for the annual baseline, so there is no new query; yearly series return `monthly: null`.
 
 ### Week 5
 

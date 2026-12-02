@@ -110,3 +110,62 @@ export interface ClimateSummary extends ClimateBase {
 export interface ClimateIndicators extends ClimateBase {
   variables: Record<ClimateVariable, VariableIndicator>;
 }
+
+// /climate/timeseries. Gaps arrive as points with value null, so the chart can show them.
+export type Granularity = 'month' | 'year';
+
+export type PointStatus = 'ok' | 'partial' | 'missing';
+
+export interface SeriesPoint {
+  // "2025" for a year, "2025-03" for a month.
+  period: string;
+  value: number | null;
+  status: PointStatus;
+  monthsWithData: number;
+  completeness: number;
+}
+
+export interface SeriesStat {
+  period: string;
+  value: number;
+}
+
+// One calendar month (1-12) of the baseline: its mean over the baseline years.
+export interface MonthBaseline {
+  month: number;
+  value: number;
+}
+
+// monthly is only sent for monthly series; yearly series get null.
+export interface TimeseriesBaseline {
+  period: string;
+  value: number;
+  years: number;
+  monthly: MonthBaseline[] | null;
+}
+
+export interface ClimateTimeseries {
+  location: ClimateLocation;
+  variable: ClimateVariable;
+  unit: string;
+  granularity: Granularity;
+  from: number;
+  to: number;
+  baseline: TimeseriesBaseline | null;
+  points: SeriesPoint[];
+  stats: {
+    min: SeriesStat;
+    max: SeriesStat;
+    range: number;
+  } | null;
+  provenance: Provenance | null;
+}
+
+export interface TimeseriesParams {
+  locationId: number;
+  variable: ClimateVariable;
+  granularity: Granularity;
+  // Left out, the API uses 1981 and the current year.
+  from?: number;
+  to?: number;
+}
