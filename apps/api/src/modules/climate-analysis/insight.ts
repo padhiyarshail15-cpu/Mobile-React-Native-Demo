@@ -8,7 +8,7 @@ export const CLOSE_TO_BASELINE_C = 0.25;
 const oneDecimal = (value: number): string =>
   (Math.round(value * 10) / 10).toFixed(1);
 
-const placeName = (location: ClimateLocation): string =>
+export const placeName = (location: ClimateLocation): string =>
   location.level === 'city'
     ? location.name
     : `the representative point for ${location.name}`;

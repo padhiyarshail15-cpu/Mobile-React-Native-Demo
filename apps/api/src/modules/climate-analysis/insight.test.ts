@@ -10,6 +10,8 @@ const city: ClimateLocation = {
   name: 'Ahmedabad',
   level: 'city',
   representativeNote: null,
+  lat: 23.02,
+  lon: 72.57,
 };
 
 const state: ClimateLocation = {
@@ -17,6 +19,8 @@ const state: ClimateLocation = {
   name: 'Gujarat',
   level: 'state',
   representativeNote: 'Representative point: state capital (Gandhinagar).',
+  lat: 23.22,
+  lon: 72.65,
 };
 
 const temperature = (current: Partial<CurrentPeriod>): VariableAnalysis => ({

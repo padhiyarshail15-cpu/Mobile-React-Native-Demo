@@ -1,3 +1,5 @@
+import { NASA_POWER_PROVIDER } from '../../providers/nasa-power/datasets';
+
 import { createClimateAnalysisRepository } from './climate-analysis.repository';
 
 function fakeDb(...results: unknown[][]) {
@@ -11,7 +13,14 @@ function fakeDb(...results: unknown[][]) {
 describe('findLocation', () => {
   it('only returns supported locations and turns the string id into a number', async () => {
     const { db, query } = fakeDb([
-      { id: '1', name: 'Ahmedabad', level: 'city', representative_note: null },
+      {
+        id: '1',
+        name: 'Ahmedabad',
+        level: 'city',
+        representative_note: null,
+        lat: '23.0200',
+        lon: '72.5700',
+      },
     ]);
 
     const found = await createClimateAnalysisRepository(db).findLocation(1);
@@ -21,6 +30,8 @@ describe('findLocation', () => {
       name: 'Ahmedabad',
       level: 'city',
       representativeNote: null,
+      lat: 23.02,
+      lon: 72.57,
     });
     const [sql, params] = query.mock.calls[0];
     expect(sql).toContain('WHERE id = $1 AND supported');
@@ -144,5 +155,78 @@ describe('listDatasets and retrievalInfo', () => {
     });
     expect(query.mock.calls[0][0]).toContain('GROUP BY d.variable');
     expect(query.mock.calls[0][1]).toEqual([7, 'NASA POWER']);
+  });
+});
+
+describe('markerPlaces', () => {
+  const row = (
+    id: string,
+    name: string,
+    year: number,
+    month: number,
+    value: string | null
+  ) => ({
+    id,
+    name,
+    level: 'city',
+    representative_note: null,
+    lat: '23.0200',
+    lon: '72.5700',
+    year,
+    month,
+    value,
+  });
+
+  it('reads every supported place in one query and groups the months by place', async () => {
+    const { db, query } = fakeDb([
+      row('1', 'Ahmedabad', 1981, 1, '19.59'),
+      row('1', 'Ahmedabad', 1981, 2, null),
+      row('2', 'Mumbai', 1981, 1, '24.10'),
+    ]);
+
+    const places = await createClimateAnalysisRepository(db).markerPlaces();
+
+    expect(places).toEqual([
+      {
+        location: {
+          id: 1,
+          name: 'Ahmedabad',
+          level: 'city',
+          representativeNote: null,
+          lat: 23.02,
+          lon: 72.57,
+        },
+        months: [
+          { year: 1981, month: 1, value: 19.59 },
+          { year: 1981, month: 2, value: null },
+        ],
+      },
+      {
+        location: expect.objectContaining({ id: 2, name: 'Mumbai' }),
+        months: [{ year: 1981, month: 1, value: 24.1 }],
+      },
+    ]);
+    expect(query).toHaveBeenCalledTimes(1);
+  });
+
+  it('only asks for supported places, monthly NASA POWER temperature, in place and time order', async () => {
+    const { db, query } = fakeDb([]);
+
+    await createClimateAnalysisRepository(db).markerPlaces();
+
+    const [sql, params] = query.mock.calls[0];
+    expect(sql).toContain('WHERE l.supported');
+    expect(sql).toContain("o.granularity = 'month'");
+    expect(sql).toContain("d.variable = 'temperature'");
+    expect(sql).toContain('ORDER BY l.id, o.period_start');
+    expect(params).toEqual([NASA_POWER_PROVIDER]);
+  });
+
+  it('returns an empty list when nothing is stored', async () => {
+    const { db } = fakeDb([]);
+
+    expect(await createClimateAnalysisRepository(db).markerPlaces()).toEqual(
+      []
+    );
   });
 });

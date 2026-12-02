@@ -76,4 +76,7 @@ export interface ClimateLocation {
   name: string;
   level: LocationLevel;
   representativeNote: string | null;
+  // The point the climate numbers are for, in degrees.
+  lat: number;
+  lon: number;
 }

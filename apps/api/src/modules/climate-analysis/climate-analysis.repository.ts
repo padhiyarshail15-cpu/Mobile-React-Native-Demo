@@ -7,6 +7,7 @@ import type { LocationLevel } from '../locations/locations.types';
 
 import type { ClimateLocation, MonthValue } from './analysis.types';
 import type { DatasetInfo, RetrievalInfo } from './indicators.types';
+import type { MarkerPlace } from './map-markers.types';
 
 export interface ClimateAnalysisRepository {
   findLocation(id: number): Promise<ClimateLocation | null>;
@@ -26,6 +27,8 @@ export interface ClimateAnalysisRepository {
   retrievalInfo(
     locationId: number
   ): Promise<Map<ClimateVariable, RetrievalInfo>>;
+  // Every supported place with its stored monthly temperatures, for the map markers.
+  markerPlaces(): Promise<MarkerPlace[]>;
 }
 
 // pg returns bigint and numeric columns as strings, so they are converted below.
@@ -34,6 +37,14 @@ interface LocationRow {
   name: string;
   level: LocationLevel;
   representative_note: string | null;
+  lat: string;
+  lon: string;
+}
+
+interface MarkerRow extends LocationRow {
+  year: number;
+  month: number;
+  value: string | null;
 }
 
 interface DatasetRow {
@@ -74,7 +85,7 @@ export function createClimateAnalysisRepository(
   return {
     async findLocation(id) {
       const { rows } = await db.query<LocationRow>(
-        `SELECT id, name, level, representative_note
+        `SELECT id, name, level, representative_note, lat, lon
            FROM locations
           WHERE id = $1 AND supported`,
         [id]
@@ -87,6 +98,8 @@ export function createClimateAnalysisRepository(
         name: rows[0].name,
         level: rows[0].level,
         representativeNote: rows[0].representative_note,
+        lat: Number(rows[0].lat),
+        lon: Number(rows[0].lon),
       };
     },
 
@@ -190,6 +203,51 @@ export function createClimateAnalysisRepository(
           },
         ])
       );
+    },
+    async markerPlaces() {
+      // One query for every supported place, instead of one per place. Rows arrive grouped by
+      // place and oldest month first, so a place's months are collected in order.
+      const { rows } = await db.query<MarkerRow>(
+        `SELECT l.id, l.name, l.level, l.representative_note, l.lat, l.lon,
+                EXTRACT(YEAR FROM o.period_start)::int  AS year,
+                EXTRACT(MONTH FROM o.period_start)::int AS month,
+                o.value
+           FROM climate_observations o
+           JOIN datasets d  ON d.id = o.dataset_id
+           JOIN locations l ON l.id = o.location_id
+          WHERE l.supported
+            AND o.granularity = 'month'
+            AND d.provider = $1
+            AND d.variable = 'temperature'
+          ORDER BY l.id, o.period_start`,
+        [NASA_POWER_PROVIDER]
+      );
+
+      const places = new Map<number, MarkerPlace>();
+      for (const row of rows) {
+        const id = Number(row.id);
+        let place = places.get(id);
+        if (!place) {
+          place = {
+            location: {
+              id,
+              name: row.name,
+              level: row.level,
+              representativeNote: row.representative_note,
+              lat: Number(row.lat),
+              lon: Number(row.lon),
+            },
+            months: [],
+          };
+          places.set(id, place);
+        }
+        place.months.push({
+          year: row.year,
+          month: row.month,
+          value: row.value === null ? null : Number(row.value),
+        });
+      }
+      return [...places.values()];
     },
   };
 }

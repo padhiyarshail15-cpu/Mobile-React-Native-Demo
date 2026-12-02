@@ -20,6 +20,8 @@ const ahmedabad = {
   name: 'Ahmedabad',
   level: 'city' as const,
   representativeNote: null,
+  lat: 23.02,
+  lon: 72.57,
 };
 
 const datasets: DatasetInfo[] = NASA_POWER_VARIABLES.map((v, i) => ({
@@ -36,11 +38,12 @@ const datasets: DatasetInfo[] = NASA_POWER_VARIABLES.map((v, i) => ({
 }));
 
 // 1981-2025 for temperature (a steady 20 °C, with 2025 at 21 °C) and nothing for the others.
-const months = (): MonthValue[] => {
+// extra shifts every value, so a second place can be warmer.
+const months = (extra = 0): MonthValue[] => {
   const list: MonthValue[] = [];
   for (let year = 1981; year <= 2025; year += 1) {
     for (let month = 1; month <= 12; month += 1) {
-      list.push({ year, month, value: year === 2025 ? 21 : 20 });
+      list.push({ year, month, value: (year === 2025 ? 21 : 20) + extra });
     }
   }
   return list;
@@ -71,6 +74,7 @@ function setup() {
         ],
       ])
     ),
+    markerPlaces: jest.fn().mockResolvedValue([]),
   };
   const app = createApp({
     corsOrigins: [],
@@ -394,5 +398,281 @@ describe('GET /api/v1/climate/timeseries', () => {
     expect(res.status).toBe(400);
     expect(res.body.error.code).toBe('VALIDATION_ERROR');
     expect(repository.findLocation).not.toHaveBeenCalled();
+  });
+});
+
+describe('POST /api/v1/climate/compare', () => {
+  const mumbai = {
+    id: 2,
+    name: 'Mumbai',
+    level: 'city' as const,
+    representativeNote: null,
+    lat: 19.07,
+    lon: 72.88,
+  };
+
+  // Place 1 is Ahmedabad (20 °C, 21 °C in 2025); place 2 is Mumbai, 2 °C warmer; 99 is unknown.
+  function compareApp(now: Date = new Date('2026-12-01T00:00:00Z')) {
+    const places = new Map([
+      [1, ahmedabad],
+      [2, mumbai],
+    ]);
+    const repository: jest.Mocked<ClimateAnalysisRepository> = {
+      findLocation: jest.fn(async (id: number) => places.get(id) ?? null),
+      listDatasets: jest.fn().mockResolvedValue(datasets),
+      monthlyObservations: jest.fn().mockResolvedValue(new Map()),
+      monthlyObservationsForVariable: jest
+        .fn()
+        .mockImplementation(async (id: number, variable: ClimateVariable) =>
+          variable === 'temperature' ? months(id === 2 ? 2 : 0) : []
+        ),
+      retrievalInfo: jest.fn().mockResolvedValue(new Map()),
+      markerPlaces: jest.fn().mockResolvedValue([]),
+    };
+    const app = createApp({
+      corsOrigins: [],
+      logger: createLogger('silent'),
+      locations: {
+        search: jest.fn(),
+        popular: jest.fn(),
+        nearest: jest.fn(),
+        getById: jest.fn(),
+      },
+      climate: createClimateAnalysisService(repository, () => now),
+    });
+    return { app, repository };
+  }
+
+  const compare = (app: ReturnType<typeof compareApp>['app'], body: unknown) =>
+    request(app)
+      .post('/api/v1/climate/compare')
+      .send(body as object);
+
+  it('compares two places year by year, with a takeaway and the disclosed facts', async () => {
+    const { app } = compareApp();
+
+    const res = await compare(app, {
+      locationIds: [1, 2],
+      variable: 'temperature',
+      from: 2023,
+      to: 2025,
+    });
+
+    expect(res.status).toBe(200);
+    expect(res.body.meta).toEqual({});
+    expect(res.body.data).toMatchObject({
+      variable: 'temperature',
+      unit: '°C',
+      baseline: { period: '1991–2020' },
+      from: 2023,
+      to: 2025,
+      overlap: { from: 2023, to: 2025, years: 3 },
+      differences: [],
+    });
+    expect(res.body.data.points).toEqual([
+      { period: '2023', a: 20, b: 22, difference: 2 },
+      { period: '2024', a: 20, b: 22, difference: 2 },
+      { period: '2025', a: 21, b: 23, difference: 2 },
+    ]);
+    expect(res.body.data.locations[1]).toMatchObject({
+      id: 2,
+      name: 'Mumbai',
+      lat: 19.07,
+      lon: 72.88,
+      resolution: expect.any(String),
+    });
+    expect(res.body.data.summaries).toEqual([
+      { locationId: 1, baseline: 20, year: 2025, value: 21, anomaly: 1 },
+      { locationId: 2, baseline: 22, year: 2025, value: 23, anomaly: 1 },
+    ]);
+    expect(res.body.data.takeaway).toBe(
+      'In 2025, the average temperature was 21.0 °C in Ahmedabad and 23.0 °C in Mumbai, so Mumbai was 2.0 °C warmer than Ahmedabad. ' +
+        'Compared with the 1991–2020 average for each place, Ahmedabad was 1.0 °C above average and Mumbai was 1.0 °C above average.'
+    );
+    expect(res.body.data.provenance.sourceName).toBe('NASA POWER');
+  });
+
+  it('uses the last ten years, ending this year, when no range is given', async () => {
+    const { app } = compareApp(new Date('2026-12-01T00:00:00Z'));
+
+    const res = await compare(app, {
+      locationIds: [1, 2],
+      variable: 'temperature',
+    });
+
+    expect(res.status).toBe(200);
+    expect(res.body.data.from).toBe(2017);
+    expect(res.body.data.to).toBe(2026);
+    expect(res.body.data.points).toHaveLength(10);
+    // 2026 has no stored months, so it is a gap and the overlap stops at 2025.
+    expect(res.body.data.points[9]).toEqual({
+      period: '2026',
+      a: null,
+      b: null,
+      difference: null,
+    });
+    expect(res.body.data.overlap).toEqual({ from: 2017, to: 2025, years: 9 });
+  });
+
+  it('refuses with 422 and a reason per place when a variable has no data', async () => {
+    const { app } = compareApp();
+
+    const res = await compare(app, {
+      locationIds: [1, 2],
+      variable: 'precipitation',
+      from: 2023,
+      to: 2025,
+    });
+
+    expect(res.status).toBe(422);
+    expect(res.body.error).toEqual({
+      code: 'INCOMPATIBLE_DATASETS',
+      message: 'These places cannot be compared fairly',
+      details: [
+        {
+          field: 'locationIds',
+          message:
+            'There is no precipitation data for Ahmedabad from 2023 to 2025.',
+        },
+        {
+          field: 'locationIds',
+          message:
+            'There is no precipitation data for Mumbai from 2023 to 2025.',
+        },
+      ],
+    });
+  });
+
+  it('returns 404 when either place is unknown', async () => {
+    const { app } = compareApp();
+
+    const res = await compare(app, {
+      locationIds: [1, 99],
+      variable: 'temperature',
+    });
+
+    expect(res.status).toBe(404);
+    expect(res.body.error.code).toBe('LOCATION_NOT_FOUND');
+  });
+
+  it('returns 400 INVALID_RANGE when from is after to', async () => {
+    const { app, repository } = compareApp();
+
+    const res = await compare(app, {
+      locationIds: [1, 2],
+      variable: 'temperature',
+      from: 2024,
+      to: 2020,
+    });
+
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe('INVALID_RANGE');
+    expect(repository.findLocation).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['the same place twice', { locationIds: [1, 1], variable: 'temperature' }],
+    ['one place', { locationIds: [1], variable: 'temperature' }],
+    ['three places', { locationIds: [1, 2, 3], variable: 'temperature' }],
+    ['ids as text', { locationIds: ['1', '2'], variable: 'temperature' }],
+    ['a negative id', { locationIds: [1, -2], variable: 'temperature' }],
+    ['wind (not compared)', { locationIds: [1, 2], variable: 'wind' }],
+    ['no variable', { locationIds: [1, 2] }],
+    [
+      'a short year',
+      { locationIds: [1, 2], variable: 'temperature', from: 81 },
+    ],
+    [
+      'a year as text',
+      { locationIds: [1, 2], variable: 'temperature', to: '2025' },
+    ],
+    ['no body', undefined],
+  ])('returns 400 VALIDATION_ERROR for %s', async (_name, body) => {
+    const { app, repository } = compareApp();
+
+    const res = await compare(app, body);
+
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe('VALIDATION_ERROR');
+    expect(repository.findLocation).not.toHaveBeenCalled();
+  });
+});
+
+describe('GET /api/v1/climate/map-markers', () => {
+  // One place with 1991-2025 temperatures: 20 °C every year, 21 °C in 2025.
+  const places = () => [{ location: ahmedabad, months: months() }];
+
+  function markersApp(clock: { now: Date }) {
+    const repository: jest.Mocked<ClimateAnalysisRepository> = {
+      findLocation: jest.fn(),
+      listDatasets: jest.fn().mockResolvedValue(datasets),
+      monthlyObservations: jest.fn(),
+      monthlyObservationsForVariable: jest.fn(),
+      retrievalInfo: jest.fn(),
+      markerPlaces: jest.fn().mockImplementation(async () => places()),
+    };
+    const app = createApp({
+      corsOrigins: [],
+      logger: createLogger('silent'),
+      locations: {
+        search: jest.fn(),
+        popular: jest.fn(),
+        nearest: jest.fn(),
+        getById: jest.fn(),
+      },
+      climate: createClimateAnalysisService(repository, () => clock.now),
+    });
+    return { app, repository };
+  }
+
+  it('returns one marker per place with a complete year, and the resolution', async () => {
+    const { app } = markersApp({ now: new Date('2026-12-01T00:00:00Z') });
+
+    const res = await request(app).get('/api/v1/climate/map-markers');
+
+    expect(res.status).toBe(200);
+    expect(res.body.meta).toEqual({});
+    expect(res.body.data).toMatchObject({
+      variable: 'temperature',
+      unit: '°C',
+      baseline: { period: '1991–2020' },
+      resolution: datasets.find(d => d.variable === 'temperature')
+        ?.spatialResolution,
+    });
+    expect(res.body.data.markers).toEqual([
+      {
+        id: 1,
+        name: 'Ahmedabad',
+        level: 'city',
+        lat: 23.02,
+        lon: 72.57,
+        year: 2025,
+        value: 21,
+        anomaly: 1,
+        representativeNote: null,
+      },
+    ]);
+  });
+
+  it('lets the app and browsers keep the answer for an hour', async () => {
+    const { app } = markersApp({ now: new Date('2026-12-01T00:00:00Z') });
+
+    const res = await request(app).get('/api/v1/climate/map-markers');
+
+    expect(res.headers['cache-control']).toBe('public, max-age=3600');
+  });
+
+  it('reads the database once, then again only after the hour is up', async () => {
+    const clock = { now: new Date('2026-12-01T00:00:00Z') };
+    const { app, repository } = markersApp(clock);
+
+    await request(app).get('/api/v1/climate/map-markers');
+    clock.now = new Date('2026-12-01T00:59:00Z');
+    await request(app).get('/api/v1/climate/map-markers');
+    expect(repository.markerPlaces).toHaveBeenCalledTimes(1);
+
+    clock.now = new Date('2026-12-01T01:00:01Z');
+    await request(app).get('/api/v1/climate/map-markers');
+    expect(repository.markerPlaces).toHaveBeenCalledTimes(2);
   });
 });
