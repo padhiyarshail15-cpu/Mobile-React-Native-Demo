@@ -170,13 +170,78 @@ describe('buildTimeseries', () => {
 
     const series = build({ months });
 
-    expect(series.baseline).toEqual(
-      analyseVariable('temperature', months).baseline
-    );
+    expect(series.baseline).toEqual({
+      ...analyseVariable('temperature', months).baseline,
+      monthly: null,
+    });
     expect(series.baseline).toEqual({
       period: '1991–2020',
       value: 20,
       years: 30,
+      monthly: null,
+    });
+  });
+
+  describe('monthly baseline', () => {
+    // January is 10 and July is 30 in every baseline year; the other months are 20.
+    const seasonal = monthsFrom(1991, 2020, (_year, month) =>
+      month === 1 ? 10 : month === 7 ? 30 : 20
+    );
+
+    it('gives each calendar month its own 1991-2020 mean on monthly series', () => {
+      const series = build({
+        granularity: 'month',
+        months: seasonal,
+      });
+
+      expect(series.baseline?.monthly).toHaveLength(12);
+      expect(series.baseline?.monthly?.[0]).toEqual({ month: 1, value: 10 });
+      expect(series.baseline?.monthly?.[6]).toEqual({ month: 7, value: 30 });
+      expect(series.baseline?.monthly?.[1]).toEqual({ month: 2, value: 20 });
+      // The annual baseline is unchanged: (10 + 30 + 10 x 20) / 12.
+      expect(series.baseline?.value).toBeCloseTo(20, 6);
+    });
+
+    it('averages a month across the years, not within one', () => {
+      const months = monthsFrom(1991, 2020, (year, month) =>
+        month === 3 ? (year <= 2005 ? 10 : 20) : 15
+      );
+
+      const series = build({ granularity: 'month', months });
+
+      expect(series.baseline?.monthly?.[2]).toEqual({ month: 3, value: 15 });
+    });
+
+    it('is null on yearly series', () => {
+      const series = build({ granularity: 'year', months: seasonal });
+
+      expect(series.baseline?.monthly).toBeNull();
+    });
+
+    it('turns mm/day into a monthly total for precipitation', () => {
+      // 1 mm/day every month: February is 28 or 29 days, so its mean is a little over 28.
+      const months = monthsFrom(1991, 2020, () => 1);
+
+      const series = build({
+        variable: 'precipitation',
+        granularity: 'month',
+        months,
+      });
+
+      expect(series.baseline?.monthly?.[0].value).toBe(31);
+      expect(series.baseline?.monthly?.[3].value).toBe(30);
+      // 1991-2020 has 8 leap years: (22 x 28 + 8 x 29) / 30.
+      expect(series.baseline?.monthly?.[1].value).toBeCloseTo(28.266667, 6);
+    });
+
+    it('has no baseline at all when a baseline year is incomplete', () => {
+      const months = seasonal.filter(
+        row => !(row.year === 2000 && row.month === 5)
+      );
+
+      const series = build({ granularity: 'month', months });
+
+      expect(series.baseline).toBeNull();
     });
   });
 

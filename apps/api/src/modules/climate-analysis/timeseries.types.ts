@@ -26,6 +26,12 @@ export interface SeriesStat {
   value: number;
 }
 
+// One calendar month of the baseline: month 1-12 and its 1991-2020 mean.
+export interface MonthBaseline {
+  month: number;
+  value: number;
+}
+
 export interface ClimateTimeseries {
   location: ClimateLocation;
   variable: ClimateVariable;
@@ -36,7 +42,13 @@ export interface ClimateTimeseries {
   from: number;
   to: number;
   // 1991-2020, the same baseline as /climate/summary. Null when the baseline is not complete.
-  baseline: { period: string; value: number; years: number } | null;
+  // monthly has the 12 calendar-month baselines when granularity is month, otherwise null.
+  baseline: {
+    period: string;
+    value: number;
+    years: number;
+    monthly: MonthBaseline[] | null;
+  } | null;
   points: SeriesPoint[];
   // Over the points that have a value. Null when there are none.
   stats: {

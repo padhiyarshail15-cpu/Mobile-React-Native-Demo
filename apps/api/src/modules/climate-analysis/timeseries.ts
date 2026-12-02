@@ -2,6 +2,7 @@ import type { ClimateVariable } from '../../providers/nasa-power/datasets';
 
 import {
   ALL_MONTHS,
+  BASELINE_YEARS,
   DISPLAY_UNITS,
   analyseVariable,
   indexMonths,
@@ -15,6 +16,7 @@ import type { DatasetInfo, RetrievalInfo } from './indicators.types';
 import type {
   ClimateTimeseries,
   Granularity,
+  MonthBaseline,
   SeriesPoint,
 } from './timeseries.types';
 
@@ -108,6 +110,26 @@ function realMonthBounds(
   return { periodStart, periodEnd };
 }
 
+// The baseline for each calendar month: that month's mean over 1991-2020 (a total in mm for
+// precipitation). It is only called once the annual baseline exists, which already needs every
+// month of every baseline year, so no month can be missing here.
+function monthlyBaseline(
+  variable: ClimateVariable,
+  index: YearMonths
+): MonthBaseline[] {
+  return ALL_MONTHS.map(month => {
+    const values = BASELINE_YEARS.map(year => {
+      const inYear = index.get(year);
+      if (!inYear) {
+        throw new Error(`No data for ${year}`);
+      }
+      return periodValue(variable, year, inYear, [month]);
+    });
+    const total = values.reduce((sum, value) => sum + value, 0);
+    return { month, value: roundForApi(total / values.length) };
+  });
+}
+
 // Pure: stored monthly rows in, the chart-ready series out. No database or clock calls here.
 export function buildTimeseries({
   location,
@@ -150,8 +172,13 @@ export function buildTimeseries({
 
   // The same analysis as /climate/summary, so the baseline is identical in both answers.
   const analysis = analyseVariable(variable, months);
-  const baseline =
+  const annualBaseline =
     analysis.available && analysis.baseline ? analysis.baseline : null;
+  // Monthly charts compare each month with the same calendar month of the baseline.
+  const baseline = annualBaseline && {
+    ...annualBaseline,
+    monthly: granularity === 'month' ? monthlyBaseline(variable, index) : null,
+  };
 
   return {
     location,

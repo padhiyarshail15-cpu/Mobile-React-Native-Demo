@@ -233,6 +233,24 @@ describe('GET /api/v1/climate/summary', () => {
 });
 
 describe('GET /api/v1/climate/timeseries', () => {
+  it('adds the 12 calendar-month baselines on monthly series only', async () => {
+    const { app } = setup();
+
+    const monthly = await request(app).get(
+      '/api/v1/climate/timeseries?locationId=1&variable=temperature&granularity=month&from=2024&to=2025'
+    );
+    const yearly = await request(app).get(
+      '/api/v1/climate/timeseries?locationId=1&variable=temperature&granularity=year&from=2024&to=2025'
+    );
+
+    expect(monthly.status).toBe(200);
+    expect(monthly.body.data.baseline.monthly).toHaveLength(12);
+    expect(monthly.body.data.baseline.monthly[0]).toEqual({
+      month: 1,
+      value: 20,
+    });
+    expect(yearly.body.data.baseline.monthly).toBeNull();
+  });
   it('returns one point per year, with the baseline and the min, max and range', async () => {
     const { app, repository } = setup();
 
