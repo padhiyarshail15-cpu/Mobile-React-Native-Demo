@@ -16,6 +16,9 @@ import type { Coordinates } from './types';
 // The API rejects a query shorter than 2 characters.
 export const MIN_QUERY_LENGTH = 2;
 
+// How long typing must pause before a search is sent.
+export const SEARCH_DEBOUNCE_MS = 300;
+
 // A search runs when there is a usable query or a type filter.
 export function isSearchActive({ q, type }: LocationSearchFilters): boolean {
   return (q?.length ?? 0) >= MIN_QUERY_LENGTH || type !== undefined;

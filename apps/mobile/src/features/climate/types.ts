@@ -89,7 +89,7 @@ export interface VariableIndicator extends VariableSummary {
   trend?: Trend;
 }
 
-interface ClimateLocation {
+export interface ClimateLocation {
   id: number;
   name: string;
   level: LocationLevel;

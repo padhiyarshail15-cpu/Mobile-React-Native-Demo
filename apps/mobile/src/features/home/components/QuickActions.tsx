@@ -15,10 +15,15 @@ import { useStyles } from './QuickActions.styles';
 type QuickActionsProps = {
   onAskAi: () => void;
   onOpenDetails: () => void;
+  onCompare: () => void;
 };
 
-// Ask AI and Location details are wired. The rest arrive in later weeks.
-export function QuickActions({ onAskAi, onOpenDetails }: QuickActionsProps) {
+// Ask AI, Location details and Compare are wired. The rest arrive in later weeks.
+export function QuickActions({
+  onAskAi,
+  onOpenDetails,
+  onCompare,
+}: QuickActionsProps) {
   const styles = useStyles();
   return (
     <View style={styles.container}>
@@ -45,8 +50,8 @@ export function QuickActions({ onAskAi, onOpenDetails }: QuickActionsProps) {
         <Chip
           label="Compare"
           icon={GitCompareArrows}
-          disabled
-          accessibilityHint="Coming in Week 5"
+          onPress={onCompare}
+          accessibilityHint="Compares this location with another one"
         />
         <Chip label="Ask AI" icon={MessageCircle} onPress={onAskAi} />
       </View>

@@ -19,6 +19,7 @@ import { TypeFilterSheet } from '~/features/locations/components/TypeFilterSheet
 import { UseMyLocation } from '~/features/locations/components/UseMyLocation';
 import {
   MIN_QUERY_LENGTH,
+  SEARCH_DEBOUNCE_MS,
   isSearchActive,
   useLocationSearchQuery,
   usePopularLocationsQuery,
@@ -35,7 +36,8 @@ import type { MainTabParamList } from '~/navigation/types';
 
 import { useStyles } from './ExploreScreen.styles';
 
-export const SEARCH_DEBOUNCE_MS = 300;
+// Kept as an export of the screen so its tests can import it from here.
+export { SEARCH_DEBOUNCE_MS };
 
 export type ExploreScreenProps = BottomTabScreenProps<
   MainTabParamList,

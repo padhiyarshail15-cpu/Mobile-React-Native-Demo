@@ -65,6 +65,40 @@ describe('TimeseriesChart', () => {
     expect(Math.max(...axisValues)).toBeGreaterThanOrEqual(730);
   });
 
+  it('fits the axis to both places when a second series is drawn', () => {
+    const series = (values: number[]) =>
+      values.map((value, index) => ({
+        period: String(2019 + index),
+        value,
+        status: 'ok' as const,
+        monthsWithData: 12,
+        completeness: 100,
+      }));
+    const { UNSAFE_getByType } = render(
+      <TimeseriesChart
+        points={series([27.9, 28.1, 28.4])}
+        secondSeries={{ points: series([29.5, 30.2, 30.0]), color: '#3B82F6' }}
+        color="#000000"
+        granularity="year"
+        fromZero={false}
+      />
+    );
+
+    fireEvent(UNSAFE_getByType(View), 'layout', {
+      nativeEvent: { layout: { width: 320 } },
+    });
+    act(() => {
+      jest.runOnlyPendingTimers();
+    });
+
+    // Steps of 1 from 27 to 31: the first place alone would have ended at 29.
+    ['27', '28', '29', '30', '31'].forEach(label => {
+      expect(
+        screen.getByText(label, { includeHiddenElements: true })
+      ).toBeOnTheScreen();
+    });
+  });
+
   it('zooms the axis to the data when it does not start at zero', () => {
     const points = [27.9, 28.1, 28.4].map((value, index) => ({
       period: String(2019 + index),

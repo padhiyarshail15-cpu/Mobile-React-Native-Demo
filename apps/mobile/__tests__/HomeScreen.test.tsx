@@ -209,6 +209,14 @@ describe('HomeScreen', () => {
     });
   });
 
+  it('opens Compare, starting from the selected place', async () => {
+    const { navigate } = renderHome();
+
+    fireEvent.press(await screen.findByRole('button', { name: 'Compare' }));
+
+    expect(navigate).toHaveBeenCalledWith('Compare', { first: ahmedabad });
+  });
+
   describe('saved places', () => {
     const mumbai: Location = { ...ahmedabad, id: 2, name: 'Mumbai' };
 

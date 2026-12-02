@@ -97,6 +97,18 @@ describe('LocationDetailsScreen', () => {
     expect(screen.getByText('City')).toBeOnTheScreen();
   });
 
+  it('opens Compare from this place, starting with it as the first place', async () => {
+    const navigate = jest.fn();
+    renderDetails(ahmedabad, navigate);
+    await screen.findByText('Climate Insight');
+
+    fireEvent.press(
+      screen.getByRole('button', { name: 'Compare with another place' })
+    );
+
+    expect(navigate).toHaveBeenCalledWith('Compare', { first: ahmedabad });
+  });
+
   it('shows the loading state first', () => {
     mockedIndicators.mockReturnValue(new Promise(() => {}));
     renderDetails();

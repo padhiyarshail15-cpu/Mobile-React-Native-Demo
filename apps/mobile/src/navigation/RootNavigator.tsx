@@ -1,6 +1,7 @@
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 
 import { colors, fonts } from '@repo/ui';
+import CompareScreen from '~/screens/CompareScreen';
 import LocationDetailsScreen from '~/screens/LocationDetailsScreen';
 import MetricDetailsScreen from '~/screens/MetricDetailsScreen';
 
@@ -31,6 +32,18 @@ export default function RootNavigator() {
         options={{
           headerShown: true,
           title: 'Metric details',
+          headerTintColor: colors.primary,
+          headerTitleStyle: { fontFamily: fonts.semibold },
+          headerShadowVisible: false,
+          headerStyle: { backgroundColor: colors.background },
+        }}
+      />
+      <Stack.Screen
+        name="Compare"
+        component={CompareScreen}
+        options={{
+          headerShown: true,
+          title: 'Compare locations',
           headerTintColor: colors.primary,
           headerTitleStyle: { fontFamily: fonts.semibold },
           headerShadowVisible: false,

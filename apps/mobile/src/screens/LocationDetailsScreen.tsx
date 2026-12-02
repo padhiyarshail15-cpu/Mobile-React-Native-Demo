@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
 
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { Heart, Share2 } from 'lucide-react-native';
+import { GitCompareArrows, Heart, Share2 } from 'lucide-react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import {
@@ -61,6 +61,13 @@ export default function LocationDetailsScreen({
             subtitle={LOCATION_LEVEL_LABELS[location.level]}
             right={
               <View style={styles.actions}>
+                <IconButton
+                  icon={GitCompareArrows}
+                  label="Compare with another place"
+                  onPress={() =>
+                    navigation.navigate('Compare', { first: location })
+                  }
+                />
                 <IconButton
                   icon={Heart}
                   label={saved ? 'Remove from saved' : 'Save location'}

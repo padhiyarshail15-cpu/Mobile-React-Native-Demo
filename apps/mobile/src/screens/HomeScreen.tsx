@@ -103,6 +103,9 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
             onOpenDetails={() =>
               navigation.navigate('LocationDetails', { location: selected })
             }
+            onCompare={() =>
+              navigation.navigate('Compare', { first: selected })
+            }
           />
         ) : null}
       </ScrollView>
@@ -114,9 +117,15 @@ type HomeContentProps = {
   data: ClimateSummary;
   onAskAi: () => void;
   onOpenDetails: () => void;
+  onCompare: () => void;
 };
 
-function HomeContent({ data, onAskAi, onOpenDetails }: HomeContentProps) {
+function HomeContent({
+  data,
+  onAskAi,
+  onOpenDetails,
+  onCompare,
+}: HomeContentProps) {
   const styles = useStyles();
   const { variables, baseline } = data;
   const temperature = variables.temperature;
@@ -151,7 +160,11 @@ function HomeContent({ data, onAskAi, onOpenDetails }: HomeContentProps) {
         </Text>
       </Card>
 
-      <QuickActions onAskAi={onAskAi} onOpenDetails={onOpenDetails} />
+      <QuickActions
+        onAskAi={onAskAi}
+        onOpenDetails={onOpenDetails}
+        onCompare={onCompare}
+      />
 
       {sourceLines(data).map(line => (
         <Text key={line} variant="caption" muted>
