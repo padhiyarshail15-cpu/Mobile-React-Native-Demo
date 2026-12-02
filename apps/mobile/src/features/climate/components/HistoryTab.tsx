@@ -5,6 +5,7 @@ import { View } from 'react-native';
 import { Button, Card, Text } from '@repo/ui';
 
 import { MONTHS_SHOWN, baselineLine, trailingMonths } from '../chartData';
+import { chartHeading, gapNote, sourceLine } from '../chartNotes';
 import {
   formatAnomaly,
   formatMetric,
@@ -249,8 +250,14 @@ function RangeChart({
     baseline,
   });
 
+  const gap = gapNote(points, granularity);
+  const source = sourceLine(query.data.provenance, granularity);
+
   return (
     <>
+      <Text variant="caption">
+        {chartHeading(variable, granularity, query.data.unit)}
+      </Text>
       <TimeseriesChart
         points={points}
         color={color}
@@ -272,11 +279,21 @@ function RangeChart({
             : `Dashed line: ${baseline.period} average.`}
         </Text>
       ) : null}
+      {gap ? (
+        <Text variant="caption" muted>
+          {gap}
+        </Text>
+      ) : null}
       {takeaways.map(line => (
         <Text key={line} variant="caption" muted>
           {line}
         </Text>
       ))}
+      {source ? (
+        <Text variant="caption" muted>
+          {source}
+        </Text>
+      ) : null}
     </>
   );
 }

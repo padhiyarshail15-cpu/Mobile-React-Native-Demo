@@ -71,7 +71,11 @@ export const ahmedabadTemperatureSeries: ClimateTimeseries = {
     max: { period: '2023', value: 28.4 },
     range: 0.5,
   },
-  provenance: null,
+  provenance: {
+    ...ahmedabadIndicators.variables.temperature.provenance!,
+    periodStart: '2019-01',
+    periodEnd: '2023-12',
+  },
 };
 
 // A copy where one variable has no data, as the API sends it.

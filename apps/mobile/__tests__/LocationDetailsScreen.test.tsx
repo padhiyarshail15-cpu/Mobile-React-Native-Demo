@@ -219,6 +219,24 @@ describe('LocationDetailsScreen', () => {
       ).toBeGreaterThan(0);
     });
 
+    it('labels each chart with its unit, explains gaps, and names the source', async () => {
+      await openHistory();
+
+      expect(screen.getAllByText('Yearly average (°C)').length).toBeGreaterThan(
+        0
+      );
+      expect(
+        screen.getAllByText(
+          '2 years do not have all 12 months of data and are left out of the line.'
+        ).length
+      ).toBeGreaterThan(0);
+      expect(
+        screen.getAllByText(
+          'Source: NASA POWER · Reanalysis · data Jan 2019 – Dec 2023'
+        ).length
+      ).toBeGreaterThan(0);
+    });
+
     it('gives a yearly takeaway against the baseline', async () => {
       await openHistory();
 
