@@ -28,7 +28,7 @@ export const ahmedabadTemperatureSeries: ClimateTimeseries = {
   granularity: 'year',
   from: 2019,
   to: 2023,
-  baseline: { period: '1991–2020', value: 27.65, years: 30 },
+  baseline: { period: '1991–2020', value: 27.65, years: 30, monthly: null },
   points: [
     {
       period: '2019',

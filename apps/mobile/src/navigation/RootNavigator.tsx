@@ -2,6 +2,7 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 
 import { colors, fonts } from '@repo/ui';
 import LocationDetailsScreen from '~/screens/LocationDetailsScreen';
+import MetricDetailsScreen from '~/screens/MetricDetailsScreen';
 
 import MainTabs from './MainTabs';
 import type { RootStackParamList } from './types';
@@ -18,6 +19,18 @@ export default function RootNavigator() {
         options={{
           headerShown: true,
           title: 'Location details',
+          headerTintColor: colors.primary,
+          headerTitleStyle: { fontFamily: fonts.semibold },
+          headerShadowVisible: false,
+          headerStyle: { backgroundColor: colors.background },
+        }}
+      />
+      <Stack.Screen
+        name="MetricDetails"
+        component={MetricDetailsScreen}
+        options={{
+          headerShown: true,
+          title: 'Metric details',
           headerTintColor: colors.primary,
           headerTitleStyle: { fontFamily: fonts.semibold },
           headerShadowVisible: false,

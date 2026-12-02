@@ -1,4 +1,5 @@
 import {
+  baselineLine,
   chartTopValue,
   toChartData,
   trailingMonths,
@@ -169,6 +170,55 @@ describe('trailingMonths', () => {
 
     expect(shown).toHaveLength(12);
     expect(shown[11].period).toBe('2026-12');
+  });
+});
+
+describe('baselineLine', () => {
+  const baseline = {
+    period: '1991–2020',
+    value: 20,
+    years: 30,
+    monthly: Array.from({ length: 12 }, (_, i) => ({
+      month: i + 1,
+      value: 10 + i,
+    })),
+  };
+
+  it('is one flat value on yearly charts', () => {
+    expect(
+      baselineLine(
+        yearly(3, () => 1),
+        'year',
+        baseline
+      )
+    ).toBe(20);
+  });
+
+  it('gives each monthly point its own calendar month, across a year boundary', () => {
+    const points = monthly(24, 2025).slice(10, 14); // Nov, Dec, Jan, Feb
+
+    expect(baselineLine(points, 'month', baseline)).toEqual([20, 21, 10, 11]);
+  });
+
+  it('is null when there is no baseline or no monthly values', () => {
+    expect(baselineLine(monthly(12, 2025), 'month', null)).toBeNull();
+    expect(
+      baselineLine(monthly(12, 2025), 'month', { ...baseline, monthly: null })
+    ).toBeNull();
+  });
+});
+
+describe('yAxisScale with a per-month baseline', () => {
+  it('fits the whole baseline curve, not just one value', () => {
+    // Data 25-26, but the baseline swings from 20 to 35 over the year.
+    const { offset, top } = yAxisScale([25, 26], [20, 28, 35], false);
+
+    expect(offset).toBeLessThanOrEqual(20);
+    expect(top).toBeGreaterThanOrEqual(35);
+  });
+
+  it('keeps the whole curve under the top on a zero-based axis', () => {
+    expect(chartTopValue([1, 2], [1, 273])).toBeCloseTo(300.3);
   });
 });
 

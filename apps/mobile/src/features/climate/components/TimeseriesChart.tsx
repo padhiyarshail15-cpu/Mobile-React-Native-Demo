@@ -8,6 +8,7 @@ import type { lineDataItem } from 'react-native-gifted-charts';
 import { colors, Text } from '@repo/ui';
 
 import { toChartData, yAxisScale } from '../chartData';
+import type { BaselineLine } from '../chartData';
 import type { Granularity, SeriesPoint } from '../types';
 
 const CHART_HEIGHT = 160;
@@ -19,8 +20,8 @@ type TimeseriesChartProps = {
   points: SeriesPoint[];
   color: string;
   granularity: Granularity;
-  // Only set for yearly charts: the baseline is one annual value, not one per month.
-  baseline?: number | null;
+  // One value for yearly charts, or one per point for monthly charts (see baselineLine).
+  baseline?: BaselineLine;
   // Amounts start the axis at zero; other variables zoom to their range.
   fromZero?: boolean;
 };
@@ -52,11 +53,15 @@ export function TimeseriesChart({
     value: item.value === undefined ? undefined : item.value - offset,
   }));
 
-  // The baseline is a second series with the same value at every point, drawn dashed.
+  // The baseline is a second series, drawn dashed: flat for a single value, seasonal when there
+  // is one value per point.
   const baselineData =
     baseline === null
       ? undefined
-      : points.map(() => ({ value: baseline - offset }));
+      : points.map((_, index) => ({
+          value:
+            (Array.isArray(baseline) ? baseline[index] : baseline) - offset,
+        }));
 
   return (
     <View onLayout={event => setWidth(event.nativeEvent.layout.width)}>

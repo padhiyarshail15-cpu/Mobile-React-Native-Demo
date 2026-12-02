@@ -40,6 +40,7 @@ type TabKey = (typeof TABS)[number]['key'];
 
 export default function LocationDetailsScreen({
   route,
+  navigation,
 }: LocationDetailsScreenProps) {
   const styles = useStyles();
   const { location } = route.params;
@@ -111,7 +112,14 @@ export default function LocationDetailsScreen({
               </View>
 
               {tab === 'overview' ? <OverviewTab data={query.data} /> : null}
-              {tab === 'history' ? <HistoryTab data={query.data} /> : null}
+              {tab === 'history' ? (
+                <HistoryTab
+                  data={query.data}
+                  onOpenMetricDetails={() =>
+                    navigation.navigate('MetricDetails', { location })
+                  }
+                />
+              ) : null}
               {tab === 'metrics' ? <MetricsTab data={query.data} /> : null}
             </>
           ) : null}

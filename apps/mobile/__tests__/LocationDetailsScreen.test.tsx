@@ -19,6 +19,9 @@ import {
 } from '../src/test-utils/climateFixtures';
 import { renderWithProviders } from '../src/test-utils/renderWithProviders';
 
+// Each History test renders five charts, which is slow on a cold Jest cache.
+jest.setTimeout(20000);
+
 jest.mock(
   'react-native-safe-area-context',
   () => jest.requireActual('react-native-safe-area-context/jest/mock').default
@@ -50,7 +53,10 @@ const ahmedabad: Location = {
   coordinateSource: 'Seed data',
 };
 
-function renderDetails(location: Location = ahmedabad) {
+function renderDetails(
+  location: Location = ahmedabad,
+  navigate: jest.Mock = jest.fn()
+) {
   const route = {
     key: 'LocationDetails',
     name: 'LocationDetails',
@@ -59,7 +65,9 @@ function renderDetails(location: Location = ahmedabad) {
   renderWithProviders(
     <LocationDetailsScreen
       route={route}
-      navigation={{} as LocationDetailsScreenProps['navigation']}
+      navigation={
+        { navigate } as unknown as LocationDetailsScreenProps['navigation']
+      }
     />
   );
 }
@@ -241,10 +249,8 @@ describe('LocationDetailsScreen', () => {
       );
     });
 
-    it('Monthly shows the latest 12 months that have data', async () => {
-      await openHistory();
-
-      // Two years of months, but the last two months have no data yet.
+    // Two years of months, but the last two months have no data yet.
+    function monthlySeries(monthly: { month: number; value: number }[] | null) {
       const points = Array.from({ length: 24 }, (_, index) => {
         const value = index < 22 ? 20 + index : null;
         return {
@@ -257,11 +263,18 @@ describe('LocationDetailsScreen', () => {
           completeness: value === null ? 0 : 100,
         };
       });
-      mockedTimeseries.mockResolvedValue({
+      return {
         ...ahmedabadTemperatureSeries,
-        granularity: 'month',
+        granularity: 'month' as const,
+        baseline: { period: '1991–2020', value: 20, years: 30, monthly },
         points,
-      });
+      };
+    }
+
+    it('Monthly shows the latest 12 months that have data', async () => {
+      await openHistory();
+
+      mockedTimeseries.mockResolvedValue(monthlySeries(null));
       fireEvent.press(screen.getByRole('button', { name: 'Monthly' }));
 
       const currentYear = new Date().getUTCFullYear();
@@ -275,17 +288,61 @@ describe('LocationDetailsScreen', () => {
           expect.anything()
         )
       );
+      // Every chart keeps its old yearly view until its own monthly answer arrives, so wait
+      // for all five before checking what is gone.
+      await waitFor(
+        () =>
+          expect(
+            screen.getAllByText(
+              'Showing Nov 2025 – Oct 2026, ending at the latest month with data.'
+            )
+          ).toHaveLength(5),
+        { timeout: 5000 }
+      );
       expect(
-        (
-          await screen.findAllByText(
-            'Showing Nov 2025 – Oct 2026, ending at the latest month with data.'
-          )
-        ).length
-      ).toBeGreaterThan(0);
-      expect(
-        screen.getByText('Monthly values for the latest 12 months.')
+        screen.getByText(
+          'Monthly values for the latest 12 months, against the 1991–2020 average for each month.'
+        )
       ).toBeOnTheScreen();
-      expect(screen.queryByText('Dashed line: 1991–2020 average.')).toBeNull();
+      expect(screen.queryByText(/Dashed line/)).toBeNull();
+    });
+
+    it('Monthly draws each month against its own baseline and says so', async () => {
+      await openHistory();
+
+      // Every calendar month has a baseline of 20, so October 2026 (41) is +21.0 °C.
+      const monthly = Array.from({ length: 12 }, (_, i) => ({
+        month: i + 1,
+        value: 20,
+      }));
+      mockedTimeseries.mockResolvedValue(monthlySeries(monthly));
+      fireEvent.press(screen.getByRole('button', { name: 'Monthly' }));
+
+      // Every variable rounds its own way (+21, +21.0, +21.00), but all five say the same thing.
+      await waitFor(
+        () =>
+          expect(
+            screen.getAllByText(
+              /^Latest Oct 2026 is \+21(\.0+)? °C vs the 1991–2020 Oct average\.$/
+            )
+          ).toHaveLength(5),
+        { timeout: 5000 }
+      );
+      expect(
+        screen.getAllByText('Dashed line: 1991–2020 average for each month.')
+      ).toHaveLength(5);
+    });
+
+    it('opens Metric details for this place from the History tab', async () => {
+      const navigate = jest.fn();
+      renderDetails(ahmedabad, navigate);
+      fireEvent.press(await screen.findByRole('button', { name: 'History' }));
+
+      fireEvent.press(screen.getByRole('button', { name: 'Metric details' }));
+
+      expect(navigate).toHaveBeenCalledWith('MetricDetails', {
+        location: ahmedabad,
+      });
     });
 
     it('explains a bad custom range and asks for nothing new', async () => {

@@ -2,9 +2,9 @@ import { useState } from 'react';
 
 import { View } from 'react-native';
 
-import { Card, Text } from '@repo/ui';
+import { Button, Card, Text } from '@repo/ui';
 
-import { MONTHS_SHOWN, trailingMonths } from '../chartData';
+import { MONTHS_SHOWN, baselineLine, trailingMonths } from '../chartData';
 import {
   formatAnomaly,
   formatMetric,
@@ -30,9 +30,10 @@ import { TimeseriesChart } from './TimeseriesChart';
 
 type HistoryTabProps = {
   data: ClimateIndicators;
+  onOpenMetricDetails: () => void;
 };
 
-export function HistoryTab({ data }: HistoryTabProps) {
+export function HistoryTab({ data, onOpenMetricDetails }: HistoryTabProps) {
   const styles = useStyles();
   const [selection, setSelection] = useState<PeriodSelection>(DEFAULT_PERIOD);
   // Partial years end at the current year, so they show as gaps.
@@ -43,9 +44,16 @@ export function HistoryTab({ data }: HistoryTabProps) {
     <View style={styles.section}>
       <Text variant="caption" muted>
         {isMonthly(selection)
-          ? 'Monthly values for the latest 12 months.'
+          ? `Monthly values for the latest 12 months, against the ${data.baseline.period} average for each month.`
           : `Each year is compared with the ${data.baseline.period} baseline.`}
       </Text>
+      <Button
+        title="Metric details"
+        variant="outline"
+        size="sm"
+        onPress={onOpenMetricDetails}
+        accessibilityHint="Opens the yearly average, lowest and highest year, and data source for each variable"
+      />
       <PeriodControls
         selection={selection}
         onChange={setSelection}
@@ -229,8 +237,8 @@ function RangeChart({
     granularity === 'month'
       ? trailingMonths(query.data.points, MONTHS_SHOWN)
       : query.data.points;
-  // The baseline is one yearly value, so it is only drawn on yearly charts.
-  const baselineValue = granularity === 'year' ? baseline?.value ?? null : null;
+  // Yearly: one flat line. Monthly: each month against the same calendar month of the baseline.
+  const baselineLineValue = baselineLine(points, granularity, baseline);
   const { decimals, anomalyDecimals } = VARIABLE_META[variable];
   const takeaways = takeawayLines({
     points,
@@ -238,9 +246,7 @@ function RangeChart({
     unit: query.data.unit,
     decimals,
     anomalyDecimals,
-    baseline: baseline
-      ? { period: baseline.period, value: baseline.value }
-      : null,
+    baseline,
   });
 
   return (
@@ -249,7 +255,7 @@ function RangeChart({
         points={points}
         color={color}
         granularity={granularity}
-        baseline={baselineValue}
+        baseline={baselineLineValue}
         fromZero={VARIABLE_META[variable].chartFromZero}
       />
       {granularity === 'month' && points.length > 0 ? (
@@ -259,9 +265,11 @@ function RangeChart({
           )}, ending at the latest month with data.`}
         </Text>
       ) : null}
-      {baselineValue !== null && baseline ? (
+      {baselineLineValue !== null && baseline ? (
         <Text variant="caption" muted>
-          {`Dashed line: ${baseline.period} average.`}
+          {granularity === 'month'
+            ? `Dashed line: ${baseline.period} average for each month.`
+            : `Dashed line: ${baseline.period} average.`}
         </Text>
       ) : null}
       {takeaways.map(line => (

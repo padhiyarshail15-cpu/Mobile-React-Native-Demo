@@ -12,4 +12,5 @@ export type MainTabParamList = {
 export type RootStackParamList = {
   MainTabs: NavigatorScreenParams<MainTabParamList> | undefined;
   LocationDetails: { location: Location };
+  MetricDetails: { location: Location };
 };

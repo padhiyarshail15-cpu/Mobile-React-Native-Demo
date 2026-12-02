@@ -1,5 +1,10 @@
-import { formatAnomaly, formatMetric, formatYearMonth } from './format';
-import type { Granularity, SeriesPoint } from './types';
+import {
+  formatAnomaly,
+  formatMetric,
+  formatMonthNumber,
+  formatYearMonth,
+} from './format';
+import type { Granularity, SeriesPoint, TimeseriesBaseline } from './types';
 
 export interface TakeawayInput {
   points: SeriesPoint[];
@@ -7,7 +12,7 @@ export interface TakeawayInput {
   unit: string;
   decimals: number;
   anomalyDecimals: number;
-  baseline: { period: string; value: number } | null;
+  baseline: TimeseriesBaseline | null;
 }
 
 interface ValidPoint extends SeriesPoint {
@@ -35,20 +40,41 @@ export function takeawayLines(input: TakeawayInput): string[] {
     )}.`,
   ];
 
-  // The baseline is a yearly value, so it is only compared with yearly points.
-  if (input.baseline && input.granularity === 'year') {
-    const latest = valid[valid.length - 1];
-    const anomaly = latest.value - input.baseline.value;
+  // A year is compared with the yearly baseline, a month with the same calendar month of it.
+  const latest = valid[valid.length - 1];
+  const reference = baselineFor(input, latest);
+  if (reference) {
     lines.push(
       `Latest ${periodLabel(latest, input.granularity)} is ${formatAnomaly(
-        anomaly,
+        latest.value - reference.value,
         input.anomalyDecimals,
         input.unit
-      )} vs ${input.baseline.period}.`
+      )} ${reference.text}.`
     );
   }
 
   return lines;
+}
+
+function baselineFor(
+  { baseline, granularity }: TakeawayInput,
+  latest: SeriesPoint
+): { value: number; text: string } | null {
+  if (!baseline) {
+    return null;
+  }
+  if (granularity === 'year') {
+    return { value: baseline.value, text: `vs ${baseline.period}` };
+  }
+
+  const month = Number(latest.period.slice(5, 7));
+  const monthBaseline = baseline.monthly?.find(item => item.month === month);
+  return monthBaseline
+    ? {
+        value: monthBaseline.value,
+        text: `vs the ${baseline.period} ${formatMonthNumber(month)} average`,
+      }
+    : null;
 }
 
 function extremes(valid: ValidPoint[]) {

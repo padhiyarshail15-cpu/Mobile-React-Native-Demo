@@ -1,7 +1,7 @@
 import type { lineDataItem } from 'react-native-gifted-charts';
 
 import { formatMonthNumber } from './format';
-import type { Granularity, SeriesPoint } from './types';
+import type { Granularity, SeriesPoint, TimeseriesBaseline } from './types';
 
 // The monthly view always shows this many months.
 export const MONTHS_SHOWN = 12;
@@ -32,11 +32,46 @@ function niceStepAtLeast(raw: number): number {
   return (step ?? 10) * magnitude;
 }
 
+// A constant line (yearly charts) or one value per point (monthly charts, where each month is
+// compared with the same calendar month of the baseline).
+export type BaselineLine = number | number[] | null;
+
+function baselineValues(baseline: BaselineLine): number[] {
+  if (baseline === null) {
+    return [];
+  }
+  return (Array.isArray(baseline) ? baseline : [baseline]).filter(
+    Number.isFinite
+  );
+}
+
+// What to draw as the dashed baseline for these points, or null when there is none.
+export function baselineLine(
+  points: SeriesPoint[],
+  granularity: Granularity,
+  baseline: TimeseriesBaseline | null
+): BaselineLine {
+  if (baseline === null) {
+    return null;
+  }
+  if (granularity === 'year') {
+    return baseline.value;
+  }
+  const { monthly } = baseline;
+  if (monthly === null || points.length === 0) {
+    return null;
+  }
+  const line = points.map(
+    point => monthly[Number(point.period.slice(5, 7)) - 1]?.value
+  );
+  return line.every(value => value !== undefined) ? (line as number[]) : null;
+}
+
 // Amounts start at zero. Everything else gets an axis that fits the data and the baseline, with
 // round numbers on the labels.
 export function yAxisScale(
   values: (number | null)[],
-  baseline: number | null,
+  baseline: BaselineLine,
   fromZero: boolean
 ): YAxisScale {
   if (fromZero) {
@@ -50,9 +85,7 @@ export function yAxisScale(
   const finite = values.filter(
     (value): value is number => value !== null && Number.isFinite(value)
   );
-  if (baseline !== null && Number.isFinite(baseline)) {
-    finite.push(baseline);
-  }
+  finite.push(...baselineValues(baseline));
   if (finite.length === 0) {
     return { offset: 0, top: undefined, decimals: undefined };
   }
@@ -80,14 +113,12 @@ export function yAxisScale(
 // would be drawn off the top of the plot. Passing the top in fixes that.
 export function chartTopValue(
   values: (number | null)[],
-  baseline: number | null
+  baseline: BaselineLine
 ): number | undefined {
   const finite = values.filter(
     (value): value is number => value !== null && Number.isFinite(value)
   );
-  if (baseline !== null && Number.isFinite(baseline)) {
-    finite.push(baseline);
-  }
+  finite.push(...baselineValues(baseline));
   if (finite.length === 0) {
     return undefined;
   }

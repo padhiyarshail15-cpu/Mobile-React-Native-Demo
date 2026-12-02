@@ -130,6 +130,20 @@ export interface SeriesStat {
   value: number;
 }
 
+// One calendar month (1-12) of the baseline: its mean over the baseline years.
+export interface MonthBaseline {
+  month: number;
+  value: number;
+}
+
+// monthly is only sent for monthly series; yearly series get null.
+export interface TimeseriesBaseline {
+  period: string;
+  value: number;
+  years: number;
+  monthly: MonthBaseline[] | null;
+}
+
 export interface ClimateTimeseries {
   location: ClimateLocation;
   variable: ClimateVariable;
@@ -137,7 +151,7 @@ export interface ClimateTimeseries {
   granularity: Granularity;
   from: number;
   to: number;
-  baseline: { period: string; value: number; years: number } | null;
+  baseline: TimeseriesBaseline | null;
   points: SeriesPoint[];
   stats: {
     min: SeriesStat;
