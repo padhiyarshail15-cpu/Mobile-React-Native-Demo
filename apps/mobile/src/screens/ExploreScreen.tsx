@@ -3,6 +3,9 @@ import { useState } from 'react';
 import { FlatList, View } from 'react-native';
 
 import type { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
+import type { CompositeScreenProps } from '@react-navigation/native';
+import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { Map as MapIcon } from 'lucide-react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import {
@@ -10,9 +13,11 @@ import {
   EmptyState,
   ErrorState,
   Header,
+  IconButton,
   LoadingState,
   Text,
 } from '@repo/ui';
+import { FEATURES } from '~/config/features';
 import { LocationRow } from '~/features/locations/components/LocationRow';
 import { SearchInput } from '~/features/locations/components/SearchInput';
 import { TypeFilterSheet } from '~/features/locations/components/TypeFilterSheet';
@@ -32,16 +37,16 @@ import {
   type LocationLevel,
 } from '~/features/locations/types';
 import { useDebouncedValue } from '~/hooks/useDebouncedValue';
-import type { MainTabParamList } from '~/navigation/types';
+import type { MainTabParamList, RootStackParamList } from '~/navigation/types';
 
 import { useStyles } from './ExploreScreen.styles';
 
 // Kept as an export of the screen so its tests can import it from here.
 export { SEARCH_DEBOUNCE_MS };
 
-export type ExploreScreenProps = BottomTabScreenProps<
-  MainTabParamList,
-  'Explore'
+export type ExploreScreenProps = CompositeScreenProps<
+  BottomTabScreenProps<MainTabParamList, 'Explore'>,
+  NativeStackScreenProps<RootStackParamList>
 >;
 
 export default function ExploreScreen({ navigation }: ExploreScreenProps) {
@@ -79,7 +84,18 @@ export default function ExploreScreen({ navigation }: ExploreScreenProps) {
 
   const header = (
     <View style={styles.header}>
-      <Header title="Explore" />
+      <Header
+        title="Explore"
+        right={
+          FEATURES.map ? (
+            <IconButton
+              icon={MapIcon}
+              label="Open the climate map"
+              onPress={() => navigation.navigate('ClimateMap')}
+            />
+          ) : undefined
+        }
+      />
       <SearchInput value={text} onChangeText={setText} />
       <Chip
         label={`Type: ${type ? LOCATION_LEVEL_LABELS[type] : 'All'}`}

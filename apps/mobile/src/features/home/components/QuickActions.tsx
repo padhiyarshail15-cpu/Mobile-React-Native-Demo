@@ -4,6 +4,7 @@ import {
   BookOpen,
   ChartLine,
   GitCompareArrows,
+  Map as MapIcon,
   MapPin,
   MessageCircle,
 } from 'lucide-react-native';
@@ -16,6 +17,8 @@ type QuickActionsProps = {
   onAskAi: () => void;
   onOpenDetails: () => void;
   onCompare: () => void;
+  // Left out while the Climate Map is switched off (see config/features.ts): no handler, no chip.
+  onOpenMap?: () => void;
 };
 
 // Ask AI, Location details and Compare are wired. The rest arrive in later weeks.
@@ -23,6 +26,7 @@ export function QuickActions({
   onAskAi,
   onOpenDetails,
   onCompare,
+  onOpenMap,
 }: QuickActionsProps) {
   const styles = useStyles();
   return (
@@ -53,6 +57,14 @@ export function QuickActions({
           onPress={onCompare}
           accessibilityHint="Compares this location with another one"
         />
+        {onOpenMap ? (
+          <Chip
+            label="Map"
+            icon={MapIcon}
+            onPress={onOpenMap}
+            accessibilityHint="Opens the climate map of every place"
+          />
+        ) : null}
         <Chip label="Ask AI" icon={MessageCircle} onPress={onAskAi} />
       </View>
     </View>

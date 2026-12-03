@@ -1,6 +1,7 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 
 import { ApiError } from '../src/api/errorMapper';
+import { FEATURES } from '../src/config/features';
 import { getClimateSummary } from '../src/features/climate/climateService';
 import { useSavedStore } from '../src/features/locations/savedStore';
 import { useSelectedLocationStore } from '../src/features/locations/selectedLocationStore';
@@ -215,6 +216,28 @@ describe('HomeScreen', () => {
     fireEvent.press(await screen.findByRole('button', { name: 'Compare' }));
 
     expect(navigate).toHaveBeenCalledWith('Compare', { first: ahmedabad });
+  });
+
+  describe('the Climate Map entry', () => {
+    afterEach(() => {
+      FEATURES.map = false;
+    });
+
+    it('is not offered while the map is switched off', async () => {
+      renderHome();
+      await screen.findByRole('button', { name: 'Compare' });
+
+      expect(screen.queryByRole('button', { name: 'Map' })).toBeNull();
+    });
+
+    it('opens the climate map from quick actions when it is switched on', async () => {
+      FEATURES.map = true;
+      const { navigate } = renderHome();
+
+      fireEvent.press(await screen.findByRole('button', { name: 'Map' }));
+
+      expect(navigate).toHaveBeenCalledWith('ClimateMap');
+    });
   });
 
   describe('saved places', () => {

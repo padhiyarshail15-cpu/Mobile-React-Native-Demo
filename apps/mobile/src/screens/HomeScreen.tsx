@@ -15,6 +15,7 @@ import {
   LoadingState,
   Text,
 } from '@repo/ui';
+import { FEATURES } from '~/config/features';
 import { ClimateCard } from '~/features/climate/components/ClimateCard';
 import { VariableTile } from '~/features/climate/components/VariableTile';
 import { sourceLines, unavailableMessage } from '~/features/climate/present';
@@ -106,6 +107,9 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
             onCompare={() =>
               navigation.navigate('Compare', { first: selected })
             }
+            onOpenMap={
+              FEATURES.map ? () => navigation.navigate('ClimateMap') : undefined
+            }
           />
         ) : null}
       </ScrollView>
@@ -118,6 +122,7 @@ type HomeContentProps = {
   onAskAi: () => void;
   onOpenDetails: () => void;
   onCompare: () => void;
+  onOpenMap?: () => void;
 };
 
 function HomeContent({
@@ -125,6 +130,7 @@ function HomeContent({
   onAskAi,
   onOpenDetails,
   onCompare,
+  onOpenMap,
 }: HomeContentProps) {
   const styles = useStyles();
   const { variables, baseline } = data;
@@ -164,6 +170,7 @@ function HomeContent({
         onAskAi={onAskAi}
         onOpenDetails={onOpenDetails}
         onCompare={onCompare}
+        onOpenMap={onOpenMap}
       />
 
       {sourceLines(data).map(line => (

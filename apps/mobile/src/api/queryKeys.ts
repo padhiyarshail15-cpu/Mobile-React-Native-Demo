@@ -28,4 +28,7 @@ export const queryKeys = {
   comparison: {
     compare: (params: CompareParams) => ['comparison', params] as const,
   },
+  map: {
+    markers: () => ['map', 'markers'] as const,
+  },
 };

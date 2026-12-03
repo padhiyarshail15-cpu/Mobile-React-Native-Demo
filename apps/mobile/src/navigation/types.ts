@@ -15,4 +15,5 @@ export type RootStackParamList = {
   MetricDetails: { location: Location };
   // first: the place to start from, when Compare is opened from a place.
   Compare: { first?: Location } | undefined;
+  ClimateMap: undefined;
 };
