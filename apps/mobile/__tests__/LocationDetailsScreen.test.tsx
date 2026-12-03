@@ -19,9 +19,6 @@ import {
 } from '../src/test-utils/climateFixtures';
 import { renderWithProviders } from '../src/test-utils/renderWithProviders';
 
-// Each History test renders five charts, which is slow on a cold Jest cache.
-jest.setTimeout(20000);
-
 jest.mock(
   'react-native-safe-area-context',
   () => jest.requireActual('react-native-safe-area-context/jest/mock').default

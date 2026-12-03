@@ -77,7 +77,10 @@ describe('PlacePickerSheet', () => {
     renderSheet();
 
     expect(screen.getByText('Choose the second place')).toBeOnTheScreen();
-    expect(await screen.findByText('Mumbai')).toBeOnTheScreen();
+    // The first render in the file is slow on a busy machine, so this wait is generous.
+    expect(
+      await screen.findByText('Mumbai', {}, { timeout: 5000 })
+    ).toBeOnTheScreen();
     expect(screen.getByText('Popular')).toBeOnTheScreen();
   });
 
