@@ -85,6 +85,12 @@ android {
         // Jenkins sets BUILD_NUMBER, so every CI build gets a higher versionCode (Android rejects equal or lower codes)
         versionCode Integer.parseInt(System.getenv("BUILD_NUMBER") ?: "1")
         versionName "1.1"
+        // The Android map needs a Google Maps key. It is never kept in the repo: put
+        // GOOGLE_MAPS_API_KEY=... in ~/.gradle/gradle.properties (local) or set it as an environment
+        // variable (CI). Without it the app still builds and runs, but the map tiles stay blank.
+        manifestPlaceholders = [
+            googleMapsApiKey: project.findProperty("GOOGLE_MAPS_API_KEY") ?: System.getenv("GOOGLE_MAPS_API_KEY") ?: ""
+        ]
     }
     signingConfigs {
         debug {

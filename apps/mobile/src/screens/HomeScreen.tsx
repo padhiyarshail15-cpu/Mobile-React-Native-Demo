@@ -15,6 +15,7 @@ import {
   LoadingState,
   Text,
 } from '@repo/ui';
+import { FEATURES } from '~/config/features';
 import { ClimateCard } from '~/features/climate/components/ClimateCard';
 import { VariableTile } from '~/features/climate/components/VariableTile';
 import { sourceLines, unavailableMessage } from '~/features/climate/present';
@@ -103,6 +104,18 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
             onOpenDetails={() =>
               navigation.navigate('LocationDetails', { location: selected })
             }
+            onOpenHistory={() =>
+              navigation.navigate('LocationDetails', {
+                location: selected,
+                initialTab: 'history',
+              })
+            }
+            onCompare={() =>
+              navigation.navigate('Compare', { first: selected })
+            }
+            onOpenMap={
+              FEATURES.map ? () => navigation.navigate('ClimateMap') : undefined
+            }
           />
         ) : null}
       </ScrollView>
@@ -114,9 +127,19 @@ type HomeContentProps = {
   data: ClimateSummary;
   onAskAi: () => void;
   onOpenDetails: () => void;
+  onOpenHistory: () => void;
+  onCompare: () => void;
+  onOpenMap?: () => void;
 };
 
-function HomeContent({ data, onAskAi, onOpenDetails }: HomeContentProps) {
+function HomeContent({
+  data,
+  onAskAi,
+  onOpenDetails,
+  onOpenHistory,
+  onCompare,
+  onOpenMap,
+}: HomeContentProps) {
   const styles = useStyles();
   const { variables, baseline } = data;
   const temperature = variables.temperature;
@@ -151,7 +174,13 @@ function HomeContent({ data, onAskAi, onOpenDetails }: HomeContentProps) {
         </Text>
       </Card>
 
-      <QuickActions onAskAi={onAskAi} onOpenDetails={onOpenDetails} />
+      <QuickActions
+        onAskAi={onAskAi}
+        onOpenDetails={onOpenDetails}
+        onOpenHistory={onOpenHistory}
+        onCompare={onCompare}
+        onOpenMap={onOpenMap}
+      />
 
       {sourceLines(data).map(line => (
         <Text key={line} variant="caption" muted>

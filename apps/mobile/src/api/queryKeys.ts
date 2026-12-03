@@ -1,4 +1,5 @@
 import type { TimeseriesParams } from '~/features/climate/types';
+import type { CompareParams } from '~/features/comparison/types';
 import type { Coordinates, LocationLevel } from '~/features/locations/types';
 
 export interface LocationSearchFilters {
@@ -23,5 +24,11 @@ export const queryKeys = {
       ['climate', 'indicators', locationId] as const,
     timeseries: (params: TimeseriesParams) =>
       ['climate', 'timeseries', params] as const,
+  },
+  comparison: {
+    compare: (params: CompareParams) => ['comparison', params] as const,
+  },
+  map: {
+    markers: () => ['map', 'markers'] as const,
   },
 };

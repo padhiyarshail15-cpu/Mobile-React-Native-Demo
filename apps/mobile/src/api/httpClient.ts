@@ -37,3 +37,22 @@ export async function apiGet<T, M = Record<string, unknown>>(
     throw toApiError(error);
   }
 }
+
+// For requests that need a body. Compare is a POST only because it sends a list of ids; it
+// reads data and changes nothing, so React Query may cache and retry it like a GET.
+export async function apiPost<T, M = Record<string, unknown>>(
+  path: string,
+  body: unknown,
+  options: {
+    signal?: AbortSignal;
+    client?: AxiosInstance;
+  } = {}
+): Promise<ApiEnvelope<T, M>> {
+  const { signal, client = httpClient } = options;
+  try {
+    const response = await client.post<unknown>(path, body, { signal });
+    return unwrapEnvelope<T, M>(response.data);
+  } catch (error) {
+    throw toApiError(error);
+  }
+}

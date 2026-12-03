@@ -45,6 +45,8 @@ function setup() {
       indicators: jest.fn(),
       summary: jest.fn(),
       timeseries: jest.fn(),
+      compare: jest.fn(),
+      mapMarkers: jest.fn(),
     },
   });
   return { repository, app };

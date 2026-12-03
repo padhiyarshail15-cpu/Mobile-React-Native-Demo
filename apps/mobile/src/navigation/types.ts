@@ -9,8 +9,14 @@ export type MainTabParamList = {
   Profile: undefined;
 };
 
+export type LocationDetailsTab = 'overview' | 'history' | 'metrics';
+
 export type RootStackParamList = {
   MainTabs: NavigatorScreenParams<MainTabParamList> | undefined;
-  LocationDetails: { location: Location };
+  // initialTab: which tab to open on (Home's History shortcut opens on History).
+  LocationDetails: { location: Location; initialTab?: LocationDetailsTab };
   MetricDetails: { location: Location };
+  // first: the place to start from, when Compare is opened from a place.
+  Compare: { first?: Location } | undefined;
+  ClimateMap: undefined;
 };

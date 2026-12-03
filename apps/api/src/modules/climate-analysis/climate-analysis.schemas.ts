@@ -6,6 +6,8 @@ import {
   type ClimateVariable,
 } from '../../providers/nasa-power/datasets';
 
+import { COMPARE_VARIABLES } from './compare.types';
+
 const MAX_QUERY_YEAR = 2100;
 
 // Query-string values arrive as strings. The same id rule as /locations/:locationId.
@@ -50,3 +52,34 @@ export const timeseriesQuerySchema = climateQuerySchema.extend({
 });
 
 export type TimeseriesQuery = z.output<typeof timeseriesQuerySchema>;
+
+// The body of POST /climate/compare. Years arrive as JSON numbers, not strings.
+const yearField = z
+  .number({ error: 'must be a four-digit year' })
+  .int('must be a whole number')
+  .min(NASA_POWER_START_YEAR, `must be ${NASA_POWER_START_YEAR} or later`)
+  .max(MAX_QUERY_YEAR, `must be ${MAX_QUERY_YEAR} or earlier`);
+
+export const compareBodySchema = z
+  .object({
+    locationIds: z
+      .array(
+        z
+          .number({ error: 'must be a positive whole number' })
+          .int('must be a positive whole number')
+          .positive('must be a positive whole number'),
+        { error: 'must be a list of two location ids' }
+      )
+      .length(2, 'must contain exactly two location ids'),
+    variable: z.enum(COMPARE_VARIABLES, {
+      error: `must be one of ${COMPARE_VARIABLES.join(', ')}`,
+    }),
+    from: yearField.optional(),
+    to: yearField.optional(),
+  })
+  .refine(body => body.locationIds[0] !== body.locationIds[1], {
+    path: ['locationIds'],
+    error: 'must be two different places',
+  });
+
+export type CompareBody = z.output<typeof compareBodySchema>;

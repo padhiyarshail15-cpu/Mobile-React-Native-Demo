@@ -62,6 +62,13 @@ If everything is set up correctly, you should see your new app running in the An
 
 This is one way to run your app — you can also build it directly from Android Studio or Xcode.
 
+## Maps
+
+The Climate map uses [`react-native-maps`](https://github.com/react-native-maps/react-native-maps).
+
+- **iOS** uses Apple Maps, so it needs no key. After pulling, run `yarn workspace mobile pods` once.
+- **Android** uses Google Maps and needs a Maps SDK for Android key. The key is **not** kept in the repo (the env files are committed). Put it in `~/.gradle/gradle.properties` on your machine as `GOOGLE_MAPS_API_KEY=...`, or set `GOOGLE_MAPS_API_KEY` as an environment variable in CI. `android/app/build.gradle` passes it into the manifest. Without a key the app still builds and runs, but the Android map tiles stay blank.
+
 ## Environment variables (iOS)
 
 Environment config is handled by [`react-native-config`](https://github.com/react-native-config/react-native-config). On Android, `android/app/build.gradle` applies `dotenv.gradle` (Debug → `.env.development`, Release → `.env.production`; set `ENVFILE` to override).

@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 
 import { ApiError } from '../src/api/errorMapper';
+import { FEATURES } from '../src/config/features';
 import {
   GeolocationError,
   getCurrentCoordinates,
@@ -116,6 +117,33 @@ describe('ExploreScreen', () => {
     renderWithProviders(<ExploreScreen />);
 
     expect(screen.getByTestId('loading-state')).toBeOnTheScreen();
+  });
+
+  describe('the Climate Map entry', () => {
+    afterEach(() => {
+      FEATURES.map = false;
+    });
+
+    it('is not in the header while the map is switched off', async () => {
+      renderWithProviders(<ExploreScreen />);
+      await screen.findByText('Ahmedabad');
+
+      expect(
+        screen.queryByRole('button', { name: 'Open the climate map' })
+      ).toBeNull();
+    });
+
+    it('opens the climate map from the header when it is switched on', async () => {
+      FEATURES.map = true;
+      renderWithProviders(<ExploreScreen />);
+      await screen.findByText('Ahmedabad');
+
+      fireEvent.press(
+        screen.getByRole('button', { name: 'Open the climate map' })
+      );
+
+      expect(navigate).toHaveBeenCalledWith('ClimateMap');
+    });
   });
 
   it('lists popular places with their type and state', async () => {

@@ -22,6 +22,9 @@ type TimeseriesChartProps = {
   granularity: Granularity;
   // One value for yearly charts, or one per point for monthly charts (see baselineLine).
   baseline?: BaselineLine;
+  // A second place drawn over the first, for comparison. It shares the first series' periods and
+  // the same axis. It uses the same line slot as the baseline, so give one or the other.
+  secondSeries?: { points: SeriesPoint[]; color: string };
   // Amounts start the axis at zero; other variables zoom to their range.
   fromZero?: boolean;
 };
@@ -33,6 +36,7 @@ export function TimeseriesChart({
   color,
   granularity,
   baseline = null,
+  secondSeries,
   fromZero = true,
 }: TimeseriesChartProps) {
   const [width, setWidth] = useState(0);
@@ -42,33 +46,40 @@ export function TimeseriesChart({
   const spacing = plotWidth / Math.max(points.length - 1, 1);
 
   // The library always draws from zero, so a zoomed axis is done by shifting every value down by
-  // the axis floor and adding it back on the labels.
+  // the axis floor and adding it back on the labels. Both series share one axis, so it has to
+  // fit both.
   const { offset, top, decimals } = yAxisScale(
-    points.map(point => point.value),
+    [...points, ...(secondSeries?.points ?? [])].map(point => point.value),
     baseline,
     fromZero
   );
-  const data = toChartData(points, granularity, spacing).map(item => ({
-    ...item,
-    value: item.value === undefined ? undefined : item.value - offset,
-  }));
+  const shift = (items: lineDataItem[]) =>
+    items.map(item => ({
+      ...item,
+      value: item.value === undefined ? undefined : item.value - offset,
+    }));
+  const data = shift(toChartData(points, granularity, spacing));
 
-  // The baseline is a second series, drawn dashed: flat for a single value, seasonal when there
-  // is one value per point.
-  const baselineData =
-    baseline === null
-      ? undefined
-      : points.map((_, index) => ({
-          value:
-            (Array.isArray(baseline) ? baseline[index] : baseline) - offset,
-        }));
+  // The second line is either the baseline, drawn dashed (flat for a single value, seasonal when
+  // there is one value per point), or a second place drawn solid.
+  let secondLine: lineDataItem[] | undefined;
+  if (baseline !== null) {
+    secondLine = points.map((_, index) => ({
+      value: (Array.isArray(baseline) ? baseline[index] : baseline) - offset,
+    }));
+  } else if (secondSeries) {
+    secondLine = shift(toChartData(secondSeries.points, granularity, spacing));
+  }
+  const secondColor =
+    baseline === null && secondSeries ? secondSeries.color : colors.textMuted;
+  const secondDashed = baseline !== null;
 
   return (
     <View onLayout={event => setWidth(event.nativeEvent.layout.width)}>
       {width > 0 ? (
         <LineChart
           data={withYearLabels(data, spacing)}
-          data2={baselineData}
+          data2={secondLine}
           maxValue={top === undefined ? undefined : top - offset}
           width={plotWidth}
           spacing={spacing}
@@ -76,8 +87,8 @@ export function TimeseriesChart({
           formatYLabel={label => formatAxisValue(label, offset, decimals)}
           height={CHART_HEIGHT}
           color={color}
-          color2={colors.textMuted}
-          strokeDashArray2={[6, 4]}
+          color2={secondColor}
+          strokeDashArray2={secondDashed ? [6, 4] : undefined}
           hideDataPoints2
           hideDataPoints
           curved={false}

@@ -1,6 +1,7 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 
 import { ApiError } from '../src/api/errorMapper';
+import { FEATURES } from '../src/config/features';
 import { getClimateSummary } from '../src/features/climate/climateService';
 import { useSavedStore } from '../src/features/locations/savedStore';
 import { useSelectedLocationStore } from '../src/features/locations/selectedLocationStore';
@@ -209,6 +210,47 @@ describe('HomeScreen', () => {
     });
   });
 
+  it('opens History on the History tab from quick actions', async () => {
+    const { navigate } = renderHome();
+
+    fireEvent.press(await screen.findByRole('button', { name: 'History' }));
+
+    expect(navigate).toHaveBeenCalledWith('LocationDetails', {
+      location: ahmedabad,
+      initialTab: 'history',
+    });
+  });
+
+  it('opens Compare, starting from the selected place', async () => {
+    const { navigate } = renderHome();
+
+    fireEvent.press(await screen.findByRole('button', { name: 'Compare' }));
+
+    expect(navigate).toHaveBeenCalledWith('Compare', { first: ahmedabad });
+  });
+
+  describe('the Climate Map entry', () => {
+    afterEach(() => {
+      FEATURES.map = false;
+    });
+
+    it('is not offered while the map is switched off', async () => {
+      renderHome();
+      await screen.findByRole('button', { name: 'Compare' });
+
+      expect(screen.queryByRole('button', { name: 'Map' })).toBeNull();
+    });
+
+    it('opens the climate map from quick actions when it is switched on', async () => {
+      FEATURES.map = true;
+      const { navigate } = renderHome();
+
+      fireEvent.press(await screen.findByRole('button', { name: 'Map' }));
+
+      expect(navigate).toHaveBeenCalledWith('ClimateMap');
+    });
+  });
+
   describe('saved places', () => {
     const mumbai: Location = { ...ahmedabad, id: 2, name: 'Mumbai' };
 
@@ -252,12 +294,16 @@ describe('HomeScreen', () => {
     });
   });
 
-  it('disables quick actions that are not built yet', async () => {
+  it('disables the quick action that is not built yet', async () => {
     renderHome();
 
     await screen.findByText('29.4 °C');
 
-    expect(screen.getByRole('button', { name: 'History' })).toBeDisabled();
+    // Learn arrives in Week 7. Every other quick action works.
+    expect(screen.getByRole('button', { name: 'Learn' })).toBeDisabled();
+    ['Location details', 'History', 'Compare', 'Ask AI'].forEach(name => {
+      expect(screen.getByRole('button', { name })).toBeEnabled();
+    });
   });
 
   describe('selected location header', () => {

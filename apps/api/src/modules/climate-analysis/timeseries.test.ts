@@ -9,6 +9,8 @@ const location = {
   name: 'Ahmedabad',
   level: 'city' as const,
   representativeNote: null,
+  lat: 23.02,
+  lon: 72.57,
 };
 
 // Every month from fromYear to toYear with the same value. Gaps are added by the tests.

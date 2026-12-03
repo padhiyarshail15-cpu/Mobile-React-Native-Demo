@@ -86,7 +86,7 @@ Each working week runs **Tue–Mon** (Tue, Wed, Thu, Fri, Mon). Mon = buffer/ver
 | 2   | Tue 24 Nov – Mon 30 Nov | DB + locations + client               | **M1** location search works end-to-end                  |
 | 3   | Tue 1 Dec – Mon 7 Dec   | NASA POWER dataset (riskiest)         | **M2** one real, traceable dataset in app                |
 | 4   | Tue 8 Dec – Mon 14 Dec  | Climate history charts                | **M3** charts with units/period/provenance               |
-| 5   | Tue 15 Dec – Mon 21 Dec | Comparison + basic map                | **M4**                                                   |
+| 5   | Tue 15 Dec – Mon 21 Dec | Comparison + basic map (map deferred) | **M4** (comparison; map in `future/`)                    |
 | 6   | Tue 22 Dec – Mon 28 Dec | Ask Climate AI                        | **M5** grounded answers                                  |
 | 7   | Tue 29 Dec – Mon 4 Jan  | Academy + Take Action                 | **M6** (Fri 1 Jan is a likely holiday → use as flex day) |
 | 8   | Tue 5 Jan – Mon 11 Jan  | QA, security, release prep            | **M7** stable beta builds + docs                         |
@@ -118,9 +118,9 @@ Each working week runs **Tue–Mon** (Tue, Wed, Thu, Fri, Mon). Mon = buffer/ver
 | W4D5  | Mon 14 Dec  | Buffer  | **M3**                                                                                                                                                                                                    |
 | W5D1  | Tue 15 Dec  | BE      | `POST /climate/compare` + compatibility rules; geo metadata in location payload                                                                                                                           |
 | W5D2  | Wed 16 Dec  | FE      | Pick two locations; comparison cards/chart; mismatch messaging                                                                                                                                            |
-| W5D3  | Thu 17 Dec  | FE      | Map setup (iOS/Android, API key), colour-coded temperature markers + legend                                                                                                                               |
-| W5D4  | Fri 18 Dec  | FE      | Map → location detail, resolution disclosure, tests                                                                                                                                                       |
-| W5D5  | Mon 21 Dec  | Buffer  | **M4**                                                                                                                                                                                                    |
+| W5D3  | Thu 17 Dec  | FE      | Map setup (iOS/Android, API key), colour-coded temperature markers + legend. **Built, then deferred (switched off 2026-12-03): see `future/climate-map.md`**                                              |
+| W5D4  | Fri 18 Dec  | FE      | Map → location detail, resolution disclosure, tests. **Deferred with the map**                                                                                                                            |
+| W5D5  | Mon 21 Dec  | Buffer  | **M4** (comparison only; the map is deferred)                                                                                                                                                             |
 | W6D1  | Tue 22 Dec  | BE      | Assistant design: intent extraction, retrieval, context + provenance IDs, system prompt                                                                                                                   |
 | W6D2  | Wed 23 Dec  | BE      | OpenAI call, response schema, citation validator, rate limit + budget cap, mocked tests                                                                                                                   |
 | W6D3  | Thu 24 Dec  | FE      | Chat UI + input + loading/error                                                                                                                                                                           |
