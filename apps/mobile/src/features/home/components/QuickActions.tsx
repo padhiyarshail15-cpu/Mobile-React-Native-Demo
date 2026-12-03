@@ -16,15 +16,17 @@ import { useStyles } from './QuickActions.styles';
 type QuickActionsProps = {
   onAskAi: () => void;
   onOpenDetails: () => void;
+  onOpenHistory: () => void;
   onCompare: () => void;
   // Left out while the Climate Map is switched off (see config/features.ts): no handler, no chip.
   onOpenMap?: () => void;
 };
 
-// Ask AI, Location details and Compare are wired. The rest arrive in later weeks.
+// Ask AI, Location details, History and Compare are wired. Learn arrives in Week 7.
 export function QuickActions({
   onAskAi,
   onOpenDetails,
+  onOpenHistory,
   onCompare,
   onOpenMap,
 }: QuickActionsProps) {
@@ -48,8 +50,8 @@ export function QuickActions({
         <Chip
           label="History"
           icon={ChartLine}
-          disabled
-          accessibilityHint="Coming in Week 4"
+          onPress={onOpenHistory}
+          accessibilityHint="Opens the yearly and monthly history of this location"
         />
         <Chip
           label="Compare"

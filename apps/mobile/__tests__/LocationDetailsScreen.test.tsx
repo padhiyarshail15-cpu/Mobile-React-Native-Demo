@@ -9,6 +9,7 @@ import {
 } from '../src/features/climate/climateService';
 import { useSavedStore } from '../src/features/locations/savedStore';
 import type { Location } from '../src/features/locations/types';
+import type { LocationDetailsTab } from '../src/navigation/types';
 import LocationDetailsScreen, {
   type LocationDetailsScreenProps,
 } from '../src/screens/LocationDetailsScreen';
@@ -52,12 +53,13 @@ const ahmedabad: Location = {
 
 function renderDetails(
   location: Location = ahmedabad,
-  navigate: jest.Mock = jest.fn()
+  navigate: jest.Mock = jest.fn(),
+  initialTab?: LocationDetailsTab
 ) {
   const route = {
     key: 'LocationDetails',
     name: 'LocationDetails',
-    params: { location },
+    params: { location, initialTab },
   } as LocationDetailsScreenProps['route'];
   renderWithProviders(
     <LocationDetailsScreen
@@ -92,6 +94,29 @@ describe('LocationDetailsScreen', () => {
 
     expect(screen.getByText('Ahmedabad')).toBeOnTheScreen();
     expect(screen.getByText('City')).toBeOnTheScreen();
+  });
+
+  it('opens on the tab it was asked to, such as History from Home', async () => {
+    renderDetails(ahmedabad, jest.fn(), 'history');
+
+    expect(
+      await screen.findByText(
+        'Each year is compared with the 1991–2020 baseline.'
+      )
+    ).toBeOnTheScreen();
+    expect(screen.queryByText('Climate Insight')).toBeNull();
+    expect(
+      screen.getByRole('button', { name: 'History', selected: true })
+    ).toBeOnTheScreen();
+  });
+
+  it('opens on Overview when no tab is given', async () => {
+    renderDetails();
+
+    expect(await screen.findByText('Climate Insight')).toBeOnTheScreen();
+    expect(
+      screen.getByRole('button', { name: 'Overview', selected: true })
+    ).toBeOnTheScreen();
   });
 
   it('opens Compare from this place, starting with it as the first place', async () => {

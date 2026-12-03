@@ -210,6 +210,17 @@ describe('HomeScreen', () => {
     });
   });
 
+  it('opens History on the History tab from quick actions', async () => {
+    const { navigate } = renderHome();
+
+    fireEvent.press(await screen.findByRole('button', { name: 'History' }));
+
+    expect(navigate).toHaveBeenCalledWith('LocationDetails', {
+      location: ahmedabad,
+      initialTab: 'history',
+    });
+  });
+
   it('opens Compare, starting from the selected place', async () => {
     const { navigate } = renderHome();
 
@@ -283,12 +294,16 @@ describe('HomeScreen', () => {
     });
   });
 
-  it('disables quick actions that are not built yet', async () => {
+  it('disables the quick action that is not built yet', async () => {
     renderHome();
 
     await screen.findByText('29.4 °C');
 
-    expect(screen.getByRole('button', { name: 'History' })).toBeDisabled();
+    // Learn arrives in Week 7. Every other quick action works.
+    expect(screen.getByRole('button', { name: 'Learn' })).toBeDisabled();
+    ['Location details', 'History', 'Compare', 'Ask AI'].forEach(name => {
+      expect(screen.getByRole('button', { name })).toBeEnabled();
+    });
   });
 
   describe('selected location header', () => {

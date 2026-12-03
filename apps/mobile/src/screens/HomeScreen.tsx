@@ -104,6 +104,12 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
             onOpenDetails={() =>
               navigation.navigate('LocationDetails', { location: selected })
             }
+            onOpenHistory={() =>
+              navigation.navigate('LocationDetails', {
+                location: selected,
+                initialTab: 'history',
+              })
+            }
             onCompare={() =>
               navigation.navigate('Compare', { first: selected })
             }
@@ -121,6 +127,7 @@ type HomeContentProps = {
   data: ClimateSummary;
   onAskAi: () => void;
   onOpenDetails: () => void;
+  onOpenHistory: () => void;
   onCompare: () => void;
   onOpenMap?: () => void;
 };
@@ -129,6 +136,7 @@ function HomeContent({
   data,
   onAskAi,
   onOpenDetails,
+  onOpenHistory,
   onCompare,
   onOpenMap,
 }: HomeContentProps) {
@@ -169,6 +177,7 @@ function HomeContent({
       <QuickActions
         onAskAi={onAskAi}
         onOpenDetails={onOpenDetails}
+        onOpenHistory={onOpenHistory}
         onCompare={onCompare}
         onOpenMap={onOpenMap}
       />

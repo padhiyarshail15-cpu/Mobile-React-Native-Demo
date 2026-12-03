@@ -43,8 +43,8 @@ export default function LocationDetailsScreen({
   navigation,
 }: LocationDetailsScreenProps) {
   const styles = useStyles();
-  const { location } = route.params;
-  const [tab, setTab] = useState<TabKey>('overview');
+  const { location, initialTab = 'overview' } = route.params;
+  const [tab, setTab] = useState<TabKey>(initialTab);
   const query = useClimateIndicatorsQuery(location.id);
   const saved = useSavedStore(state => isSaved(state.saved, location.id));
   const toggleSaved = useSavedStore(state => state.toggle);
