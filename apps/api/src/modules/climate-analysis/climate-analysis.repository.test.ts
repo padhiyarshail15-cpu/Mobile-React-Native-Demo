@@ -1,3 +1,4 @@
+import { GISTEMP_GLOBAL_DATASET } from '../../providers/gistemp/datasets';
 import { NASA_POWER_PROVIDER } from '../../providers/nasa-power/datasets';
 
 import { createClimateAnalysisRepository } from './climate-analysis.repository';
@@ -227,6 +228,69 @@ describe('markerPlaces', () => {
 
     expect(await createClimateAnalysisRepository(db).markerPlaces()).toEqual(
       []
+    );
+  });
+});
+
+describe('globalAnomalies', () => {
+  const datasetRow = {
+    id: '42',
+    name: GISTEMP_GLOBAL_DATASET.name,
+    unit: '°C',
+    data_type: 'observed',
+    spatial_resolution: 'Global mean (whole planet, land and ocean)',
+    source_url: 'https://data.giss.nasa.gov/gistemp/',
+    licence: 'NASA data',
+    attribution: 'GISTEMP Team',
+    limitations: ['A global average.'],
+  };
+
+  it('reads only the GISTEMP global series and turns numerics into numbers', async () => {
+    const retrievedAt = new Date('2026-12-04T08:00:00Z');
+    const { db, query } = fakeDb(
+      [datasetRow],
+      [
+        { year: 1880, value: '-0.18' },
+        { year: 1881, value: '-0.09' },
+      ],
+      [{ retrieved_at: retrievedAt, provider_version: 'v4 (2026-11-12)' }]
+    );
+
+    const result = await createClimateAnalysisRepository(db).globalAnomalies();
+
+    expect(result).toEqual({
+      dataset: {
+        id: 42,
+        name: GISTEMP_GLOBAL_DATASET.name,
+        unit: '°C',
+        dataType: 'observed',
+        spatialResolution: 'Global mean (whole planet, land and ocean)',
+        sourceUrl: 'https://data.giss.nasa.gov/gistemp/',
+        licence: 'NASA data',
+        attribution: 'GISTEMP Team',
+        limitations: ['A global average.'],
+      },
+      years: [
+        { year: 1880, value: -0.18 },
+        { year: 1881, value: -0.09 },
+      ],
+      retrieval: { retrievedAt, providerVersion: 'v4 (2026-11-12)' },
+    });
+    for (const [sql, params] of query.mock.calls) {
+      expect(sql).toContain('provider = $1');
+      expect(params).toEqual(['NASA GISS', GISTEMP_GLOBAL_DATASET.name]);
+    }
+  });
+
+  it('returns empty parts before the first ingest', async () => {
+    const { db } = fakeDb(
+      [],
+      [],
+      [{ retrieved_at: null, provider_version: null }]
+    );
+
+    expect(await createClimateAnalysisRepository(db).globalAnomalies()).toEqual(
+      { dataset: null, years: [], retrieval: null }
     );
   });
 });

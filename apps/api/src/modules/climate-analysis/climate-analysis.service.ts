@@ -6,18 +6,23 @@ import type { ClimateAnalysisRepository } from './climate-analysis.repository';
 import type { CompareBody, TimeseriesQuery } from './climate-analysis.schemas';
 import { compareSeries } from './compare';
 import type { ClimateComparison } from './compare.types';
+import { buildGlobalWarming } from './global-warming';
+import type { GlobalWarming } from './global-warming.types';
 import { buildIndicators, toSummary } from './indicators';
 import type { ClimateIndicators, ClimateSummary } from './indicators.types';
 import { buildMapMarkers } from './map-markers';
 import type { MapMarkers } from './map-markers.types';
 import { buildTimeseries } from './timeseries';
 import type { ClimateTimeseries } from './timeseries.types';
+import { buildWarming, RECENT_START_YEAR } from './warming';
+import type { ClimateWarming } from './warming.types';
 
 // How many years /compare covers when the caller does not say.
 const COMPARE_DEFAULT_YEARS = 10;
 
 // The stored data only changes when someone runs the monthly ingest, so an hour is plenty.
 const MARKERS_TTL_MS = 60 * 60 * 1000;
+const GLOBAL_TTL_MS = 60 * 60 * 1000;
 
 export interface ClimateAnalysisService {
   indicators(locationId: number): Promise<ClimateIndicators>;
@@ -25,6 +30,8 @@ export interface ClimateAnalysisService {
   timeseries(query: TimeseriesQuery): Promise<ClimateTimeseries>;
   compare(body: CompareBody): Promise<ClimateComparison>;
   mapMarkers(): Promise<MapMarkers>;
+  warming(locationId: number): Promise<ClimateWarming>;
+  globalWarming(): Promise<GlobalWarming>;
 }
 
 export function createClimateAnalysisService(
@@ -102,12 +109,56 @@ export function createClimateAnalysisService(
   // The marker list is the same for everyone, so one answer is kept and reused until it expires.
   let cachedMarkers: { value: MapMarkers; expiresAt: number } | null = null;
 
+  async function warming(locationId: number): Promise<ClimateWarming> {
+    const location = await repository.findLocation(locationId);
+    if (!location) {
+      throw new AppError(404, 'LOCATION_NOT_FOUND', 'Location not found');
+    }
+
+    const [gistemp, datasets, months, retrieval] = await Promise.all([
+      repository.gistempObservations(locationId),
+      repository.listDatasets(),
+      repository.monthlyObservationsForVariable(
+        locationId,
+        'temperature',
+        RECENT_START_YEAR,
+        now().getUTCFullYear()
+      ),
+      repository.retrievalInfo(locationId),
+    ]);
+
+    return buildWarming({
+      location,
+      gistemp,
+      temperature: {
+        dataset: datasets.find(d => d.variable === 'temperature'),
+        months,
+        retrieval: retrieval.get('temperature'),
+      },
+    });
+  }
+
+  // The world series is the same for everyone, so it is cached like the markers.
+  let cachedGlobal: { value: GlobalWarming; expiresAt: number } | null = null;
+
+  async function globalWarming(): Promise<GlobalWarming> {
+    const time = now().getTime();
+    if (cachedGlobal && time < cachedGlobal.expiresAt) {
+      return cachedGlobal.value;
+    }
+    const value = buildGlobalWarming(await repository.globalAnomalies());
+    cachedGlobal = { value, expiresAt: time + GLOBAL_TTL_MS };
+    return value;
+  }
+
   return {
     indicators: load,
+    globalWarming,
     async summary(locationId) {
       return toSummary(await load(locationId));
     },
     timeseries,
+    warming,
     async mapMarkers() {
       const time = now().getTime();
       if (cachedMarkers && time < cachedMarkers.expiresAt) {

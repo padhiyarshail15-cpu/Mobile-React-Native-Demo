@@ -6,22 +6,11 @@ export function useStyles() {
   return StyleSheet.create({
     container: {
       flex: 1,
-      backgroundColor: colors.background,
+      backgroundColor: colors.hero,
     },
     content: {
-      padding: spacing.lg,
       paddingBottom: spacing.xxl,
-      gap: spacing.md,
-    },
-    section: {
-      gap: spacing.lg,
-    },
-    tiles: {
-      flexDirection: 'row',
-      gap: spacing.sm,
-    },
-    insight: {
-      gap: spacing.sm,
+      gap: spacing.xl,
     },
   });
 }

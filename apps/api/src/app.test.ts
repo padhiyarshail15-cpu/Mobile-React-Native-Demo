@@ -21,6 +21,8 @@ const unusedClimate: ClimateAnalysisService = {
   timeseries: jest.fn(),
   compare: jest.fn(),
   mapMarkers: jest.fn(),
+  warming: jest.fn(),
+  globalWarming: jest.fn(),
 };
 
 function buildApp(corsOrigins: string[] = []) {

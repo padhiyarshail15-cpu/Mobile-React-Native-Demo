@@ -1,60 +1,99 @@
+import { StatusBar } from 'react-native';
+
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 
 import { ApiError } from '../src/api/errorMapper';
-import { FEATURES } from '../src/config/features';
-import { getClimateSummary } from '../src/features/climate/climateService';
-import { useSavedStore } from '../src/features/locations/savedStore';
+import { getGlobalWarming } from '../src/features/globalWarming/globalWarmingService';
 import { useSelectedLocationStore } from '../src/features/locations/selectedLocationStore';
 import type { Location } from '../src/features/locations/types';
-import HomeScreen, { type HomeScreenProps } from '../src/screens/HomeScreen';
+import { getClimateWarming } from '../src/features/warming/warmingService';
+import HomeScreen, {
+  shortPlace,
+  type HomeScreenProps,
+} from '../src/screens/HomeScreen';
 import {
-  ahmedabadSummary,
-  withUnavailable,
-} from '../src/test-utils/climateFixtures';
+  unavailableWorldWarming,
+  worldWarming,
+} from '../src/test-utils/globalWarmingFixtures';
 import { renderWithProviders } from '../src/test-utils/renderWithProviders';
+import {
+  bengaluruWarming,
+  unavailableWarming,
+  warmingWith,
+} from '../src/test-utils/warmingFixtures';
 
 jest.mock(
   'react-native-safe-area-context',
   () => jest.requireActual('react-native-safe-area-context/jest/mock').default
 );
 
-jest.mock('../src/features/climate/climateService', () => ({
-  getClimateSummary: jest.fn(),
+jest.mock('../src/features/warming/warmingService', () => ({
+  getClimateWarming: jest.fn(),
 }));
 
-const mockedSummary = getClimateSummary as jest.MockedFunction<
-  typeof getClimateSummary
+jest.mock('../src/features/globalWarming/globalWarmingService', () => ({
+  getGlobalWarming: jest.fn(),
+}));
+
+const mockedWarming = getClimateWarming as jest.MockedFunction<
+  typeof getClimateWarming
+>;
+const mockedGlobal = getGlobalWarming as jest.MockedFunction<
+  typeof getGlobalWarming
 >;
 
-const ahmedabad: Location = {
-  id: 1,
-  name: 'Ahmedabad',
+const WORLD_LABEL =
+  'The whole world in 2025: +1.38 °C compared with 1850–1900. Average 2016–2025: +1.20 °C. Paris Agreement limits: 1.5 °C and 2 °C, measured as long-term averages.';
+
+const bengaluru: Location = {
+  id: 4,
+  name: 'Bengaluru',
   level: 'city',
   countryCode: 'IN',
-  admin1: 'Gujarat',
-  lat: 23.02,
-  lon: 72.57,
-  region: 'West India',
+  admin1: 'Karnataka',
+  lat: 12.97,
+  lon: 77.59,
+  region: 'South India',
   isPopular: true,
   representativeNote: null,
   coordinateSource: 'Seed data',
 };
 
-function renderHome() {
+function renderHome({ focused = true } = {}) {
   const navigate = jest.fn();
-  const navigation = { navigate } as unknown as HomeScreenProps['navigation'];
+  const listeners: Record<string, () => void> = {};
+  const navigation = {
+    navigate,
+    isFocused: () => focused,
+    addListener: jest.fn((event: string, callback: () => void) => {
+      listeners[event] = callback;
+      return () => delete listeners[event];
+    }),
+  } as unknown as HomeScreenProps['navigation'];
   renderWithProviders(
     <HomeScreen navigation={navigation} route={{} as never} />
   );
-  return { navigate };
+  return { navigate, listeners };
 }
 
 describe('HomeScreen', () => {
   beforeEach(() => {
-    mockedSummary.mockReset();
-    mockedSummary.mockResolvedValue(ahmedabadSummary);
-    useSelectedLocationStore.setState({ selected: ahmedabad });
-    useSavedStore.setState({ saved: [] });
+    mockedWarming.mockReset();
+    mockedWarming.mockResolvedValue(bengaluruWarming);
+    mockedGlobal.mockReset();
+    mockedGlobal.mockResolvedValue(worldWarming);
+    useSelectedLocationStore.setState({ selected: bengaluru });
+  });
+
+  it('shows the brand and the headline', async () => {
+    renderHome();
+
+    expect(screen.getByText('ClimateLens AI')).toBeOnTheScreen();
+    expect(screen.getByText('Understand your local climate')).toBeOnTheScreen();
+    expect(
+      screen.getByText('Explore climate data, trends and insights with AI.')
+    ).toBeOnTheScreen();
+    await screen.findByLabelText(/an increase of 0.9 °C/);
   });
 
   describe('before a location is chosen', () => {
@@ -62,99 +101,142 @@ describe('HomeScreen', () => {
       useSelectedLocationStore.setState({ selected: null });
     });
 
-    it('asks the user to choose one and calls no API', () => {
+    it('asks the user to choose one and calls no API', async () => {
       renderHome();
 
-      expect(screen.getByText('Choose a location')).toBeOnTheScreen();
-      expect(screen.getByText('No location selected')).toBeOnTheScreen();
-      expect(mockedSummary).not.toHaveBeenCalled();
+      expect(
+        screen.getByText(
+          'Pick a place to see how much warmer it is than in 1951–1980.'
+        )
+      ).toBeOnTheScreen();
+      expect(mockedWarming).not.toHaveBeenCalled();
+      await screen.findByLabelText(WORLD_LABEL);
     });
 
-    it('opens Explore from the empty state', () => {
+    it('opens Explore from the card', async () => {
       const { navigate } = renderHome();
 
       fireEvent.press(
-        screen.getByRole('button', { name: 'Explore locations' })
+        screen.getByRole('button', { name: 'Choose a location' })
       );
 
       expect(navigate).toHaveBeenCalledWith('Explore');
+      await screen.findByLabelText(WORLD_LABEL);
+    });
+
+    it('switches off the place shortcuts but keeps Ask Climate AI', async () => {
+      const { navigate } = renderHome();
+
+      for (const name of [
+        'Location Details',
+        'Historical Climate',
+        'Compare Locations',
+      ]) {
+        expect(screen.getByRole('button', { name })).toBeDisabled();
+      }
+      fireEvent.press(screen.getByRole('button', { name: 'Ask Climate AI' }));
+      expect(navigate).toHaveBeenCalledWith('AskAi');
+      await screen.findByLabelText(WORLD_LABEL);
     });
   });
 
   it('asks the API for the selected location', async () => {
     renderHome();
 
-    await screen.findByText('Climate Insight');
+    await screen.findByLabelText(/an increase of 0.9 °C/);
 
-    expect(mockedSummary).toHaveBeenCalledWith(1, expect.anything());
+    expect(mockedWarming).toHaveBeenCalledWith(4, expect.anything());
   });
 
-  it('shows the loading state before data arrives', () => {
-    mockedSummary.mockReturnValue(new Promise(() => {}));
-    renderHome();
+  it('shows the place on the card and opens Explore from it', async () => {
+    const { navigate } = renderHome();
+    await screen.findByLabelText(/an increase of 0.9 °C/);
 
-    expect(screen.getByTestId('loading-state')).toBeOnTheScreen();
-  });
+    fireEvent.press(
+      screen.getByRole('button', {
+        name: 'Your location: Bengaluru, Karnataka',
+      })
+    );
 
-  it('shows the real temperature, anomaly and baseline comparison', async () => {
-    renderHome();
-
-    expect(await screen.findByText('29.4 °C')).toBeOnTheScreen();
     expect(
-      screen.getByText('Mean temperature · Jan–Oct 2026')
+      screen.getByText('Your Location: Bengaluru, Karnataka')
     ).toBeOnTheScreen();
-    expect(
-      screen.getByText('Anomaly +0.8 °C vs 1991–2020 baseline')
-    ).toBeOnTheScreen();
-    expect(
-      screen.getByText('Same months of 1991–2020 averaged 28.6 °C')
-    ).toBeOnTheScreen();
+    expect(navigate).toHaveBeenCalledWith('Explore');
   });
 
-  it('has no sample data banner', async () => {
+  it('shows a loading state before data arrives', async () => {
+    mockedWarming.mockReturnValue(new Promise(() => {}));
     renderHome();
 
-    await screen.findByText('29.4 °C');
-
-    expect(screen.queryByText('SAMPLE DATA')).toBeNull();
+    expect(screen.getByTestId('warming-loading')).toBeOnTheScreen();
+    await screen.findByLabelText(WORLD_LABEL);
   });
 
-  it('shows humidity, rain and solar with their own periods', async () => {
-    renderHome();
-
-    expect(await screen.findByText('50%')).toBeOnTheScreen();
-    expect(screen.getByText('644 mm')).toBeOnTheScreen();
-    expect(screen.getByText('5.8 kWh/m²/day')).toBeOnTheScreen();
-    // Solar ends in July, while the weather variables end in October.
-    expect(screen.getByText('Jan–Jul 2026')).toBeOnTheScreen();
-    expect(screen.getAllByText('Jan–Oct 2026').length).toBeGreaterThan(0);
-  });
-
-  it('shows the insight text written by the server', async () => {
+  it('shows both temperatures, the periods and the rise', async () => {
     renderHome();
 
     expect(
-      await screen.findByText(ahmedabadSummary.insight as string)
+      await screen.findByLabelText(
+        'Average temperature about 23.5 °C in 1951–1980 and 24.4 °C in 2011–2025: an increase of 0.9 °C.'
+      )
+    ).toBeOnTheScreen();
+    expect(
+      screen.getByLabelText('+0.9 °C. Increase in average temperature')
+    ).toBeOnTheScreen();
+    expect(screen.getByText('1951–1980')).toBeOnTheScreen();
+    expect(screen.getByText('2011–2025')).toBeOnTheScreen();
+    expect(
+      screen.getByText('Increase in average temperature')
     ).toBeOnTheScreen();
   });
 
-  it('labels each source and its resolution', async () => {
+  it('describes a cooling as a decrease', async () => {
+    mockedWarming.mockResolvedValue(
+      warmingWith({
+        change: -0.42,
+        recent: { ...bengaluruWarming.recent!, value: 18 },
+      })
+    );
+    renderHome();
+
+    expect(
+      await screen.findByLabelText('−0.4 °C. Decrease in average temperature')
+    ).toBeOnTheScreen();
+  });
+
+  it('shows only the rise when there is no recent temperature', async () => {
+    mockedWarming.mockResolvedValue(
+      warmingWith({
+        recent: { ...bengaluruWarming.recent!, value: null },
+        baseline: { ...bengaluruWarming.baseline!, value: null },
+      })
+    );
+    renderHome();
+
+    expect(
+      await screen.findByText('2011–2025 compared with 1951–1980')
+    ).toBeOnTheScreen();
+    expect(
+      screen.getByLabelText('+0.9 °C. Increase in average temperature')
+    ).toBeOnTheScreen();
+  });
+
+  it('explains when the place has no long-term records', async () => {
+    mockedWarming.mockResolvedValue(unavailableWarming);
     renderHome();
 
     expect(
       await screen.findByText(
-        'Source: NASA POWER (Reanalysis) · 0.5° latitude × 0.625° longitude grid cell · Baseline 1991–2020'
+        'Long-term records for this place are not loaded yet.'
       )
     ).toBeOnTheScreen();
     expect(
-      screen.getByText(
-        'Solar: NASA POWER (Satellite-derived) · 1° × 1° grid cell'
-      )
-    ).toBeOnTheScreen();
+      screen.queryByRole('button', { name: 'About these numbers' })
+    ).toBeNull();
   });
 
   it('shows the error message and retries on press', async () => {
-    mockedSummary.mockRejectedValueOnce(
+    mockedWarming.mockRejectedValueOnce(
       new ApiError(
         'server_waking',
         'The server is waking up. Try again in a moment.',
@@ -168,182 +250,220 @@ describe('HomeScreen', () => {
     ).toBeOnTheScreen();
     fireEvent.press(screen.getByRole('button', { name: 'Retry' }));
 
-    expect(await screen.findByText('29.4 °C')).toBeOnTheScreen();
-    expect(mockedSummary).toHaveBeenCalledTimes(2);
+    expect(
+      await screen.findByLabelText(/an increase of 0.9 °C/)
+    ).toBeOnTheScreen();
+    expect(mockedWarming).toHaveBeenCalledTimes(2);
   });
 
-  it('shows unavailable copy instead of a zero when a variable has no data', async () => {
-    mockedSummary.mockResolvedValue(
-      withUnavailable(
-        withUnavailable(ahmedabadSummary, 'temperature'),
-        'humidity'
-      )
-    );
+  it('opens the sources and method from ⓘ and closes them', async () => {
     renderHome();
-
-    expect(
-      await screen.findByText('Temperature not available')
-    ).toBeOnTheScreen();
-    expect(
-      screen.getByText('No data is stored for this place yet.')
-    ).toBeOnTheScreen();
-    expect(screen.getByText('Unavailable')).toBeOnTheScreen();
-  });
-
-  it('opens Ask AI from quick actions', async () => {
-    const { navigate } = renderHome();
-
-    fireEvent.press(await screen.findByRole('button', { name: 'Ask AI' }));
-
-    expect(navigate).toHaveBeenCalledWith('AskAi');
-  });
-
-  it('opens Location details for the selected place', async () => {
-    const { navigate } = renderHome();
 
     fireEvent.press(
-      await screen.findByRole('button', { name: 'Location details' })
+      await screen.findByRole('button', { name: 'About these numbers' })
     );
 
-    expect(navigate).toHaveBeenCalledWith('LocationDetails', {
-      location: ahmedabad,
-    });
+    expect(screen.getByText('Change: NASA GISS/GISTEMP')).toBeOnTheScreen();
+    expect(screen.getByText('Temperature: NASA POWER')).toBeOnTheScreen();
+    expect(
+      screen.getByText(/The 1951–1980 temperature is an estimate/)
+    ).toBeOnTheScreen();
+    expect(
+      screen.getByText(
+        '30 complete years in 1951–1980 and 15 in 2011–2025, from land weather stations within 250 km.'
+      )
+    ).toBeOnTheScreen();
+    expect(
+      screen.getByText(/Paris Agreement’s 1.5 °C and 2 °C limits/)
+    ).toBeOnTheScreen();
+
+    fireEvent.press(screen.getByRole('button', { name: 'Close' }));
+    await waitFor(() =>
+      expect(screen.queryByText('Change: NASA GISS/GISTEMP')).toBeNull()
+    );
   });
 
-  it('opens History on the History tab from quick actions', async () => {
-    const { navigate } = renderHome();
+  describe('shortcuts', () => {
+    // Waits for the card too, so the query settles inside the test.
+    async function renderReady() {
+      const rendered = renderHome();
+      await screen.findByLabelText(/an increase of 0.9 °C/);
+      return rendered;
+    }
 
-    fireEvent.press(await screen.findByRole('button', { name: 'History' }));
+    it('opens Location Details for the selected place', async () => {
+      const { navigate } = await renderReady();
 
-    expect(navigate).toHaveBeenCalledWith('LocationDetails', {
-      location: ahmedabad,
-      initialTab: 'history',
-    });
-  });
-
-  it('opens Compare, starting from the selected place', async () => {
-    const { navigate } = renderHome();
-
-    fireEvent.press(await screen.findByRole('button', { name: 'Compare' }));
-
-    expect(navigate).toHaveBeenCalledWith('Compare', { first: ahmedabad });
-  });
-
-  describe('the Climate Map entry', () => {
-    afterEach(() => {
-      FEATURES.map = false;
-    });
-
-    it('is not offered while the map is switched off', async () => {
-      renderHome();
-      await screen.findByRole('button', { name: 'Compare' });
-
-      expect(screen.queryByRole('button', { name: 'Map' })).toBeNull();
-    });
-
-    it('opens the climate map from quick actions when it is switched on', async () => {
-      FEATURES.map = true;
-      const { navigate } = renderHome();
-
-      fireEvent.press(await screen.findByRole('button', { name: 'Map' }));
-
-      expect(navigate).toHaveBeenCalledWith('ClimateMap');
-    });
-  });
-
-  describe('saved places', () => {
-    const mumbai: Location = { ...ahmedabad, id: 2, name: 'Mumbai' };
-
-    it('shows nothing when no place is saved', async () => {
-      renderHome();
-      await screen.findByText('Climate Insight');
-
-      expect(screen.queryByText('Saved places')).toBeNull();
-    });
-
-    it('lists the saved places and marks the selected one', async () => {
-      useSavedStore.setState({ saved: [mumbai, ahmedabad] });
-      renderHome();
-      await screen.findByText('Climate Insight');
-
-      expect(screen.getByText('Saved places')).toBeOnTheScreen();
-      expect(screen.getByRole('button', { name: 'Ahmedabad' })).toBeSelected();
-      expect(screen.getByRole('button', { name: 'Mumbai' })).not.toBeSelected();
-    });
-
-    it('selects a saved place and loads its climate', async () => {
-      useSavedStore.setState({ saved: [mumbai] });
-      renderHome();
-      await screen.findByText('Climate Insight');
-
-      fireEvent.press(screen.getByRole('button', { name: 'Mumbai' }));
-
-      expect(useSelectedLocationStore.getState().selected).toEqual(mumbai);
-      await waitFor(() =>
-        expect(mockedSummary).toHaveBeenCalledWith(2, expect.anything())
+      fireEvent.press(
+        await screen.findByRole('button', { name: 'Location Details' })
       );
+
+      expect(navigate).toHaveBeenCalledWith('LocationDetails', {
+        location: bengaluru,
+      });
     });
 
-    it('is shown even before a place is chosen', () => {
+    it('opens History on the History tab', async () => {
+      const { navigate } = await renderReady();
+
+      fireEvent.press(
+        await screen.findByRole('button', { name: 'Historical Climate' })
+      );
+
+      expect(navigate).toHaveBeenCalledWith('LocationDetails', {
+        location: bengaluru,
+        initialTab: 'history',
+      });
+    });
+
+    it('opens Compare, starting from the selected place', async () => {
+      const { navigate } = await renderReady();
+
+      fireEvent.press(
+        await screen.findByRole('button', { name: 'Compare Locations' })
+      );
+
+      expect(navigate).toHaveBeenCalledWith('Compare', { first: bengaluru });
+    });
+
+    it('opens Ask AI', async () => {
+      const { navigate } = await renderReady();
+
+      fireEvent.press(
+        await screen.findByRole('button', { name: 'Ask Climate AI' })
+      );
+
+      expect(navigate).toHaveBeenCalledWith('AskAi');
+    });
+  });
+
+  describe('the World card', () => {
+    it('shows the world against 1850-1900 even before a place is chosen', async () => {
       useSelectedLocationStore.setState({ selected: null });
-      useSavedStore.setState({ saved: [mumbai] });
       renderHome();
 
-      expect(screen.getByRole('button', { name: 'Mumbai' })).toBeOnTheScreen();
-      expect(screen.getByText('Choose a location')).toBeOnTheScreen();
-    });
-  });
-
-  it('disables the quick action that is not built yet', async () => {
-    renderHome();
-
-    await screen.findByText('29.4 °C');
-
-    // Learn arrives in Week 7. Every other quick action works.
-    expect(screen.getByRole('button', { name: 'Learn' })).toBeDisabled();
-    ['Location details', 'History', 'Compare', 'Ask AI'].forEach(name => {
-      expect(screen.getByRole('button', { name })).toBeEnabled();
-    });
-  });
-
-  describe('selected location header', () => {
-    const gujarat: Location = {
-      ...ahmedabad,
-      id: 19,
-      name: 'Gujarat',
-      level: 'state',
-      representativeNote:
-        'Representative point: state capital (Gandhinagar). Not a state-wide average.',
-    };
-
-    it('shows the selected place and its type', async () => {
-      renderHome();
-
+      expect(await screen.findByLabelText(WORLD_LABEL)).toBeOnTheScreen();
+      expect(screen.getByText('+1.38 °C')).toBeOnTheScreen();
+      expect(screen.getByText('in 2025')).toBeOnTheScreen();
+      expect(screen.getByText('+1.20 °C')).toBeOnTheScreen();
+      expect(screen.getByText('10-year average (2016–2025)')).toBeOnTheScreen();
       expect(
-        await screen.findByText('Ahmedabad, Gujarat, IN')
+        screen.getByText(
+          'The 2016–2025 average is 0.30 °C below 1.5 °C. Paris Agreement limits refer to long-term averages, not single years.'
+        )
       ).toBeOnTheScreen();
-      expect(screen.getByText('City')).toBeOnTheScreen();
+      expect(mockedGlobal).toHaveBeenCalledTimes(1);
+      expect(mockedWarming).not.toHaveBeenCalled();
     });
 
-    it('discloses the representative point for a state', async () => {
-      useSelectedLocationStore.setState({ selected: gujarat });
+    it('shows a loading state, then the numbers', async () => {
+      renderHome();
+
+      expect(screen.getByTestId('world-loading')).toBeOnTheScreen();
+      expect(await screen.findByLabelText(WORLD_LABEL)).toBeOnTheScreen();
+    });
+
+    it('explains when the global record is not loaded', async () => {
+      mockedGlobal.mockResolvedValue(unavailableWorldWarming);
       renderHome();
 
       expect(
         await screen.findByText(
-          'State · Representative point: state capital (Gandhinagar). Not a state-wide average.'
+          'The global temperature record is not loaded yet.'
         )
       ).toBeOnTheScreen();
-      expect(mockedSummary).toHaveBeenCalledWith(19, expect.anything());
+      await screen.findByLabelText(/an increase of 0.9 °C/);
     });
 
-    it('opens Explore from the Change button', async () => {
-      const { navigate } = renderHome();
-      await screen.findByText('29.4 °C');
+    it('shows the error and retries only the world numbers', async () => {
+      mockedGlobal.mockRejectedValueOnce(
+        new ApiError('network', 'Check your connection and try again.')
+      );
+      renderHome();
 
-      fireEvent.press(screen.getByRole('button', { name: 'Change' }));
+      fireEvent.press(
+        await screen.findByRole('button', { name: 'Retry the world numbers' })
+      );
 
-      expect(navigate).toHaveBeenCalledWith('Explore');
+      expect(await screen.findByLabelText(WORLD_LABEL)).toBeOnTheScreen();
+      expect(mockedGlobal).toHaveBeenCalledTimes(2);
+      expect(mockedWarming).toHaveBeenCalledTimes(1);
     });
+
+    it('opens how the world numbers are made', async () => {
+      renderHome();
+      await screen.findByLabelText(/an increase of 0.9 °C/);
+
+      fireEvent.press(
+        await screen.findByRole('button', { name: 'About the world numbers' })
+      );
+
+      expect(
+        screen.getByText(/one year above 1.5 °C does not mean the limit/)
+      ).toBeOnTheScreen();
+      expect(
+        screen.getByText(/the comparison with 1850–1900 is an estimate/)
+      ).toBeOnTheScreen();
+      expect(
+        screen.getByText('https://data.giss.nasa.gov/gistemp/faq/')
+      ).toBeOnTheScreen();
+      expect(screen.getByText('NASA GISS/GISTEMP')).toBeOnTheScreen();
+
+      fireEvent.press(screen.getByRole('button', { name: 'Close' }));
+      await waitFor(() =>
+        expect(
+          screen.queryByText(/one year above 1.5 °C does not mean the limit/)
+        ).toBeNull()
+      );
+    });
+  });
+
+  describe('status bar', () => {
+    let setBarStyle: jest.SpyInstance;
+
+    beforeEach(() => {
+      setBarStyle = jest
+        .spyOn(StatusBar, 'setBarStyle')
+        .mockImplementation(() => undefined);
+    });
+
+    afterEach(() => {
+      setBarStyle.mockRestore();
+    });
+
+    it('is light over the photo and dark again when Home loses focus', async () => {
+      const { listeners } = renderHome();
+      await screen.findByLabelText(/an increase of 0.9 °C/);
+
+      expect(setBarStyle).toHaveBeenLastCalledWith('light-content', true);
+      listeners.blur();
+      expect(setBarStyle).toHaveBeenLastCalledWith('dark-content', true);
+      listeners.focus();
+      expect(setBarStyle).toHaveBeenLastCalledWith('light-content', true);
+    });
+
+    it('is left alone while Home is not focused', async () => {
+      renderHome({ focused: false });
+      await screen.findByLabelText(/an increase of 0.9 °C/);
+
+      expect(setBarStyle).not.toHaveBeenCalled();
+    });
+  });
+});
+
+describe('shortPlace', () => {
+  it('uses the state, or the country when the place is its own state', () => {
+    expect(shortPlace(bengaluru)).toBe('Bengaluru, Karnataka');
+    expect(
+      shortPlace({ ...bengaluru, name: 'Gujarat', admin1: 'Gujarat' })
+    ).toBe('Gujarat, IN');
+    expect(
+      shortPlace({
+        ...bengaluru,
+        name: 'London',
+        admin1: null,
+        countryCode: 'GB',
+      })
+    ).toBe('London, GB');
   });
 });

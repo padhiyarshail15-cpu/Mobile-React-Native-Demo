@@ -47,6 +47,8 @@ function setup() {
       timeseries: jest.fn(),
       compare: jest.fn(),
       mapMarkers: jest.fn(),
+      warming: jest.fn(),
+      globalWarming: jest.fn(),
     },
   });
   return { repository, app };

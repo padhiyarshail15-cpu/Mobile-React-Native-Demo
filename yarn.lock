@@ -4074,6 +4074,7 @@ __metadata:
     express: "npm:^5.3.0"
     helmet: "npm:^8.3.0"
     jest: "npm:^29.7.0"
+    netcdfjs: "npm:^3.0.0"
     pg: "npm:^8.23.1"
     pino: "npm:^10.4.0"
     pino-http: "npm:^11.0.0"
@@ -7107,6 +7108,13 @@ __metadata:
   languageName: node
   linkType: hard
 
+"iobuffer@npm:^5.3.2":
+  version: 5.4.0
+  resolution: "iobuffer@npm:5.4.0"
+  checksum: 10c0/1b3f9a5ea158bc63f038b374b42832acdb9db13ea9cfa4ed78723f30894986442f6c033dff4ae2fdf34724bf0fe432e3b86c11ca82049568c58b8d7fb47a6ac2
+  languageName: node
+  linkType: hard
+
 "ipaddr.js@npm:1.9.1":
   version: 1.9.1
   resolution: "ipaddr.js@npm:1.9.1"
@@ -9090,6 +9098,15 @@ __metadata:
   version: 2.6.2
   resolution: "neo-async@npm:2.6.2"
   checksum: 10c0/c2f5a604a54a8ec5438a342e1f356dff4bc33ccccdb6dc668d94fe8e5eccfc9d2c2eea6064b0967a767ba63b33763f51ccf2cd2441b461a7322656c1f06b3f5d
+  languageName: node
+  linkType: hard
+
+"netcdfjs@npm:^3.0.0":
+  version: 3.0.0
+  resolution: "netcdfjs@npm:3.0.0"
+  dependencies:
+    iobuffer: "npm:^5.3.2"
+  checksum: 10c0/031dfde2e6d15e75ceaee30b342c55c1be15f1332feefddf583d6718199d3b8cedc938850de1598f543e62664b6b941f78aad94b1f53c6a48ac6d9bae052c2a8
   languageName: node
   linkType: hard
 

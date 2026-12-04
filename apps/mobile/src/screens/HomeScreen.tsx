@@ -1,32 +1,28 @@
-import { ScrollView, View } from 'react-native';
+import { useEffect, useState } from 'react';
+
+import { ScrollView, StatusBar, View } from 'react-native';
 
 import type { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
 import type { CompositeScreenProps } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { spacing } from '@repo/ui';
+import { ActionGrid } from '~/features/home/components/ActionGrid';
+import { HomeBackground } from '~/features/home/components/HomeBackground';
+import { HomeHero } from '~/features/home/components/HomeHero';
 import {
-  Card,
-  Chip,
-  DataUnavailable,
-  EmptyState,
-  ErrorState,
-  Header,
-  LoadingState,
-  Text,
-} from '@repo/ui';
-import { FEATURES } from '~/config/features';
-import { ClimateCard } from '~/features/climate/components/ClimateCard';
-import { VariableTile } from '~/features/climate/components/VariableTile';
-import { sourceLines, unavailableMessage } from '~/features/climate/present';
-import { useClimateSummaryQuery } from '~/features/climate/queries';
-import type { ClimateSummary } from '~/features/climate/types';
-import { QuickActions } from '~/features/home/components/QuickActions';
-import { SavedPlaces } from '~/features/locations/components/SavedPlaces';
-import { formatPlace } from '~/features/locations/format';
-import { useSavedStore } from '~/features/locations/savedStore';
+  WarmingCard,
+  type WarmingCardState,
+} from '~/features/home/components/WarmingCard';
+import { WarmingInfoSheet } from '~/features/home/components/WarmingInfoSheet';
 import { useSelectedLocationStore } from '~/features/locations/selectedLocationStore';
-import { LOCATION_LEVEL_LABELS } from '~/features/locations/types';
+import type { Location } from '~/features/locations/types';
+import {
+  presentWarming,
+  warmingUnavailableMessage,
+} from '~/features/warming/present';
+import { useWarmingQuery } from '~/features/warming/queries';
 import type { MainTabParamList, RootStackParamList } from '~/navigation/types';
 
 import { useStyles } from './HomeScreen.styles';
@@ -36,157 +32,112 @@ export type HomeScreenProps = CompositeScreenProps<
   NativeStackScreenProps<RootStackParamList>
 >;
 
+// "Bengaluru, Karnataka", or "London, GB" when the place has no separate state.
+export function shortPlace(location: Location): string {
+  const region =
+    location.admin1 && location.admin1 !== location.name
+      ? location.admin1
+      : location.countryCode;
+  return [location.name, region].filter(Boolean).join(', ');
+}
+
+// White status bar icons over the dark photo, only while Home is on screen.
+function useLightStatusBar(navigation: HomeScreenProps['navigation']) {
+  useEffect(() => {
+    const light = () => StatusBar.setBarStyle('light-content', true);
+    const dark = () => StatusBar.setBarStyle('dark-content', true);
+    if (navigation.isFocused()) {
+      light();
+    }
+    const offFocus = navigation.addListener('focus', light);
+    const offBlur = navigation.addListener('blur', dark);
+    return () => {
+      offFocus();
+      offBlur();
+    };
+  }, [navigation]);
+}
+
 export default function HomeScreen({ navigation }: HomeScreenProps) {
   const styles = useStyles();
+  const insets = useSafeAreaInsets();
   const selected = useSelectedLocationStore(store => store.selected);
-  const select = useSelectedLocationStore(store => store.select);
-  const saved = useSavedStore(store => store.saved);
-  const summary = useClimateSummaryQuery(selected?.id ?? null);
+  const warming = useWarmingQuery(selected?.id ?? null);
+  const [localSheetOpen, setLocalSheetOpen] = useState(false);
+  useLightStatusBar(navigation);
+
+  const openExplore = () => navigation.navigate('Explore');
+
+  let state: WarmingCardState;
+  if (selected === null) {
+    state = { kind: 'no-location' };
+  } else if (warming.isPending) {
+    state = { kind: 'loading' };
+  } else if (warming.isError) {
+    state = {
+      kind: 'error',
+      message: warming.error.message,
+      onRetry: () => {
+        warming.refetch();
+      },
+    };
+  } else {
+    const display = presentWarming(warming.data);
+    state = display
+      ? { kind: 'ready', display, onInfo: () => setLocalSheetOpen(true) }
+      : {
+          kind: 'unavailable',
+          message: warmingUnavailableMessage(warming.data.reason),
+        };
+  }
 
   return (
-    <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
-      <ScrollView contentContainerStyle={styles.content}>
-        <Header
-          title="ClimateLens"
-          subtitle={selected ? formatPlace(selected) : 'No location selected'}
-          right={
-            <Chip
-              label="Change"
-              onPress={() => navigation.navigate('Explore')}
-              accessibilityHint="Opens Explore to choose a location"
-            />
-          }
+    <View style={styles.container}>
+      <HomeBackground />
+      <ScrollView
+        contentContainerStyle={[
+          styles.content,
+          {
+            paddingTop: insets.top + spacing.lg,
+            paddingLeft: insets.left + spacing.lg,
+            paddingRight: insets.right + spacing.lg,
+          },
+        ]}>
+        <HomeHero />
+        <WarmingCard
+          place={selected ? shortPlace(selected) : null}
+          onChangeLocation={openExplore}
+          state={state}
         />
-
-        {selected ? (
-          <Text variant="caption" muted>
-            {[
-              LOCATION_LEVEL_LABELS[selected.level],
-              selected.representativeNote,
-            ]
-              .filter(Boolean)
-              .join(' · ')}
-          </Text>
-        ) : null}
-
-        <SavedPlaces
-          places={saved}
-          selectedId={selected?.id ?? null}
-          onSelect={select}
-        />
-
-        {selected === null ? (
-          <EmptyState
-            title="Choose a location"
-            message="Pick a place to see how its climate compares with 1991–2020."
-            action={{
-              label: 'Explore locations',
-              onPress: () => navigation.navigate('Explore'),
-            }}
-          />
-        ) : null}
-
-        {selected && summary.isPending ? <LoadingState /> : null}
-
-        {selected && summary.isError ? (
-          <ErrorState
-            message={summary.error.message}
-            onRetry={() => {
-              summary.refetch();
-            }}
-          />
-        ) : null}
-
-        {selected && summary.data ? (
-          <HomeContent
-            data={summary.data}
-            onAskAi={() => navigation.navigate('AskAi')}
-            onOpenDetails={() =>
-              navigation.navigate('LocationDetails', { location: selected })
+        <ActionGrid
+          hasLocation={selected !== null}
+          onOpenDetails={() => {
+            if (selected) {
+              navigation.navigate('LocationDetails', { location: selected });
             }
-            onOpenHistory={() =>
+          }}
+          onOpenHistory={() => {
+            if (selected) {
               navigation.navigate('LocationDetails', {
                 location: selected,
                 initialTab: 'history',
-              })
+              });
             }
-            onCompare={() =>
-              navigation.navigate('Compare', { first: selected })
+          }}
+          onCompare={() => {
+            if (selected) {
+              navigation.navigate('Compare', { first: selected });
             }
-            onOpenMap={
-              FEATURES.map ? () => navigation.navigate('ClimateMap') : undefined
-            }
-          />
-        ) : null}
+          }}
+          onAskAi={() => navigation.navigate('AskAi')}
+        />
       </ScrollView>
-    </SafeAreaView>
-  );
-}
-
-type HomeContentProps = {
-  data: ClimateSummary;
-  onAskAi: () => void;
-  onOpenDetails: () => void;
-  onOpenHistory: () => void;
-  onCompare: () => void;
-  onOpenMap?: () => void;
-};
-
-function HomeContent({
-  data,
-  onAskAi,
-  onOpenDetails,
-  onOpenHistory,
-  onCompare,
-  onOpenMap,
-}: HomeContentProps) {
-  const styles = useStyles();
-  const { variables, baseline } = data;
-  const temperature = variables.temperature;
-
-  return (
-    <View style={styles.section}>
-      {temperature.available && temperature.current ? (
-        <ClimateCard temperature={temperature} baseline={baseline.period} />
-      ) : (
-        <DataUnavailable
-          title="Temperature not available"
-          message={unavailableMessage(temperature)}
+      {localSheetOpen && warming.data ? (
+        <WarmingInfoSheet
+          warming={warming.data}
+          onClose={() => setLocalSheetOpen(false)}
         />
-      )}
-
-      <View style={styles.tiles}>
-        <VariableTile
-          variable={variables.humidity}
-          baseline={baseline.period}
-        />
-        <VariableTile
-          variable={variables.precipitation}
-          baseline={baseline.period}
-        />
-        <VariableTile variable={variables.solar} baseline={baseline.period} />
-      </View>
-
-      <Card style={styles.insight}>
-        <Text variant="heading">Climate Insight</Text>
-        <Text variant="body" muted>
-          {data.insight ?? 'Unavailable'}
-        </Text>
-      </Card>
-
-      <QuickActions
-        onAskAi={onAskAi}
-        onOpenDetails={onOpenDetails}
-        onOpenHistory={onOpenHistory}
-        onCompare={onCompare}
-        onOpenMap={onOpenMap}
-      />
-
-      {sourceLines(data).map(line => (
-        <Text key={line} variant="caption" muted>
-          {line}
-        </Text>
-      ))}
+      ) : null}
     </View>
   );
 }

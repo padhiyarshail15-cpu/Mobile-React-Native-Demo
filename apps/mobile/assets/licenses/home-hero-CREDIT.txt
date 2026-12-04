@@ -1,0 +1,12 @@
+home-hero.jpg (apps/mobile/assets/images)
+
+Title:   Corn shows the effect of drought
+Author:  Bob Nichols, U.S. Department of Agriculture (USDA)
+Taken:   20 August 2013, Texas, USA
+Source:  https://commons.wikimedia.org/wiki/File:Corn_shows_the_effect_of_drought.jpg
+         (originally https://www.usda.gov/media/blog/2014/02/11/southern-plains-climate-hub-seeks-address-three-huge-problems)
+Licence: Public domain. A work of the U.S. federal government, not subject to copyright in the United States
+         (17 U.S.C. § 105). No attribution is required; it is credited here anyway.
+
+Changes made for ClimateLens: centre-cropped to 3:4, resized to 1125 × 1500 and re-compressed as JPEG.
+The app also draws colour gradients over it. USDA does not endorse ClimateLens.

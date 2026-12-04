@@ -6,6 +6,7 @@ export type MainTabParamList = {
   Home: undefined;
   Explore: undefined;
   AskAi: undefined;
+  Learn: undefined;
   Profile: undefined;
 };
 

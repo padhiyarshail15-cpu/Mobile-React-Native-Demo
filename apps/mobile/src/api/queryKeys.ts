@@ -24,6 +24,9 @@ export const queryKeys = {
       ['climate', 'indicators', locationId] as const,
     timeseries: (params: TimeseriesParams) =>
       ['climate', 'timeseries', params] as const,
+    warming: (locationId: number) =>
+      ['climate', 'warming', locationId] as const,
+    globalWarming: () => ['climate', 'global-warming'] as const,
   },
   comparison: {
     compare: (params: CompareParams) => ['comparison', params] as const,

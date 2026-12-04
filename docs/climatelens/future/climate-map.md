@@ -47,7 +47,7 @@ export const FEATURES = { map: false };
 
 While it is `false`:
 
-- the **Map** chip is missing from Home's quick actions,
+- (Home no longer has a Map shortcut since the 2026-12-03 redesign; add one to the Home shortcuts if wanted when the map returns),
 - the map icon is missing from the Explore header,
 - the `ClimateMap` route is not registered, so nothing can navigate to it,
 - the screen's code is loaded lazily, so the native map module is not loaded at app start-up.
