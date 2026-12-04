@@ -30,6 +30,20 @@ export function createClimateRouter(service: ClimateAnalysisService): Router {
     res.json({ data, meta: {} });
   });
 
+  // The whole world against pre-industrial (1850-1900). The same for everyone, so it may be reused for an hour.
+  router.get('/global-warming', async (_req, res) => {
+    const data = await service.globalWarming();
+    res.set('Cache-Control', 'public, max-age=3600');
+    res.json({ data, meta: {} });
+  });
+
+  // How much warmer this place is than in 1951-1980 (the Home screen's headline).
+  router.get('/warming', async (req, res) => {
+    const { locationId } = parseInput(climateQuerySchema, req.query);
+    const data = await service.warming(locationId);
+    res.json({ data, meta: {} });
+  });
+
   // A POST because the answer needs a list of two ids, but it only reads data: nothing is
   // created or changed, so repeating the same request is safe.
   router.post('/compare', async (req, res) => {

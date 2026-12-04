@@ -1,13 +1,21 @@
 import type { Queryable } from '../../database/types';
 import {
+  GISTEMP_GLOBAL_DATASET,
+  GISTEMP_PROVIDER,
+  gistempDatasetForName,
+  type GistempGrid,
+} from '../../providers/gistemp/datasets';
+import {
   NASA_POWER_PROVIDER,
   type ClimateVariable,
 } from '../../providers/nasa-power/datasets';
 import type { LocationLevel } from '../locations/locations.types';
 
 import type { ClimateLocation, MonthValue } from './analysis.types';
+import type { GlobalWarmingInput } from './global-warming';
 import type { DatasetInfo, RetrievalInfo } from './indicators.types';
 import type { MarkerPlace } from './map-markers.types';
+import type { GistempDatasetInfo } from './warming.types';
 
 export interface ClimateAnalysisRepository {
   findLocation(id: number): Promise<ClimateLocation | null>;
@@ -29,6 +37,16 @@ export interface ClimateAnalysisRepository {
   ): Promise<Map<ClimateVariable, RetrievalInfo>>;
   // Every supported place with its stored monthly temperatures, for the map markers.
   markerPlaces(): Promise<MarkerPlace[]>;
+  // The GISTEMP anomaly datasets, and one place's stored anomalies and download info per grid.
+  gistempObservations(locationId: number): Promise<GistempObservations>;
+  // GISTEMP's global yearly anomalies (vs 1951-1980), its dataset row and when it was downloaded.
+  globalAnomalies(): Promise<GlobalWarmingInput>;
+}
+
+export interface GistempObservations {
+  datasets: GistempDatasetInfo[];
+  months: Map<GistempGrid, MonthValue[]>;
+  retrieval: Map<GistempGrid, RetrievalInfo>;
 }
 
 // pg returns bigint and numeric columns as strings, so they are converted below.
@@ -248,6 +266,148 @@ export function createClimateAnalysisRepository(
         });
       }
       return [...places.values()];
+    },
+
+    async gistempObservations(locationId) {
+      // Rows are matched to a grid by dataset name (see providers/gistemp/datasets.ts); unknown names are ignored.
+      const [datasetRows, monthRows, retrievalRows] = await Promise.all([
+        db.query<Omit<DatasetRow, 'variable'>>(
+          `SELECT id, name, unit, data_type, spatial_resolution,
+                  source_url, licence, attribution, limitations
+             FROM datasets
+            WHERE provider = $1`,
+          [GISTEMP_PROVIDER]
+        ),
+        db.query<MonthRow & { name: string }>(
+          `SELECT d.name,
+                  EXTRACT(YEAR FROM o.period_start)::int  AS year,
+                  EXTRACT(MONTH FROM o.period_start)::int AS month,
+                  o.value
+             FROM climate_observations o
+             JOIN datasets d ON d.id = o.dataset_id
+            WHERE o.location_id = $1
+              AND o.granularity = 'month'
+              AND d.provider = $2
+            ORDER BY d.name, o.period_start`,
+          [locationId, GISTEMP_PROVIDER]
+        ),
+        db.query<Omit<RetrievalRow, 'variable'> & { name: string }>(
+          `SELECT d.name,
+                  max(o.retrieved_at)     AS retrieved_at,
+                  max(o.provider_version) AS provider_version
+             FROM climate_observations o
+             JOIN datasets d ON d.id = o.dataset_id
+            WHERE o.location_id = $1 AND d.provider = $2
+            GROUP BY d.name`,
+          [locationId, GISTEMP_PROVIDER]
+        ),
+      ]);
+
+      const gridOf = (name: string) => gistempDatasetForName(name)?.grid;
+
+      const datasets: GistempDatasetInfo[] = [];
+      for (const row of datasetRows.rows) {
+        const grid = gridOf(row.name);
+        if (grid) {
+          datasets.push({
+            id: Number(row.id),
+            name: row.name,
+            grid,
+            unit: row.unit,
+            dataType: row.data_type,
+            spatialResolution: row.spatial_resolution,
+            sourceUrl: row.source_url,
+            licence: row.licence,
+            attribution: row.attribution,
+            limitations: row.limitations,
+          });
+        }
+      }
+
+      const months = new Map<GistempGrid, MonthValue[]>();
+      for (const row of monthRows.rows) {
+        const grid = gridOf(row.name);
+        if (!grid) continue;
+        const list = months.get(grid) ?? [];
+        list.push({
+          year: row.year,
+          month: row.month,
+          value: row.value === null ? null : Number(row.value),
+        });
+        months.set(grid, list);
+      }
+
+      const retrieval = new Map<GistempGrid, RetrievalInfo>();
+      for (const row of retrievalRows.rows) {
+        const grid = gridOf(row.name);
+        if (grid) {
+          retrieval.set(grid, {
+            retrievedAt: row.retrieved_at,
+            providerVersion: row.provider_version,
+          });
+        }
+      }
+
+      return { datasets, months, retrieval };
+    },
+
+    async globalAnomalies() {
+      const params = [GISTEMP_PROVIDER, GISTEMP_GLOBAL_DATASET.name];
+      const [datasetRows, yearRows, retrievalRows] = await Promise.all([
+        db.query<Omit<DatasetRow, 'variable'>>(
+          `SELECT id, name, unit, data_type, spatial_resolution,
+                  source_url, licence, attribution, limitations
+             FROM datasets
+            WHERE provider = $1 AND name = $2`,
+          params
+        ),
+        db.query<{ year: number; value: string }>(
+          `SELECT g.year, g.value
+             FROM global_temperature_anomalies g
+             JOIN datasets d ON d.id = g.dataset_id
+            WHERE d.provider = $1 AND d.name = $2
+            ORDER BY g.year`,
+          params
+        ),
+        db.query<Omit<RetrievalRow, 'variable'>>(
+          `SELECT max(g.retrieved_at)     AS retrieved_at,
+                  max(g.provider_version) AS provider_version
+             FROM global_temperature_anomalies g
+             JOIN datasets d ON d.id = g.dataset_id
+            WHERE d.provider = $1 AND d.name = $2`,
+          params
+        ),
+      ]);
+
+      const row = datasetRows.rows[0];
+      const fetched = retrievalRows.rows[0];
+      return {
+        dataset: row
+          ? {
+              id: Number(row.id),
+              name: row.name,
+              unit: row.unit,
+              dataType: row.data_type,
+              spatialResolution: row.spatial_resolution,
+              sourceUrl: row.source_url,
+              licence: row.licence,
+              attribution: row.attribution,
+              limitations: row.limitations,
+            }
+          : null,
+        years: yearRows.rows.map(y => ({
+          year: Number(y.year),
+          value: Number(y.value),
+        })),
+        // An aggregate always returns one row; it is all nulls when nothing is stored.
+        retrieval:
+          fetched && fetched.retrieved_at
+            ? {
+                retrievedAt: fetched.retrieved_at,
+                providerVersion: fetched.provider_version,
+              }
+            : null,
+      };
     },
   };
 }

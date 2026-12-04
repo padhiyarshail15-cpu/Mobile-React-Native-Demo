@@ -1,7 +1,19 @@
-import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-import { Compass, House, MessageCircle, User } from 'lucide-react-native';
+import { Pressable, type PressableProps } from 'react-native';
 
-import { colors, fonts, Icon } from '@repo/ui';
+import {
+  createBottomTabNavigator,
+  type BottomTabBarButtonProps,
+} from '@react-navigation/bottom-tabs';
+import {
+  BookOpen,
+  Compass,
+  House,
+  MessageCircle,
+  User,
+} from 'lucide-react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { colors, fonts, Icon, radius } from '@repo/ui';
 import type { IconGlyph } from '@repo/ui';
 import ExploreScreen from '~/screens/ExploreScreen';
 import HomeScreen from '~/screens/HomeScreen';
@@ -17,14 +29,42 @@ const tabIcon =
   ({ color, focused }: { color: string; focused: boolean }) =>
     <Icon icon={glyph} size={24} color={color} active={focused} />;
 
+// The library rounds only the item wrapper; rounding the button itself keeps the green active
+// background a full pill whatever the item's height.
+function PillTabButton({ style, children, ...rest }: BottomTabBarButtonProps) {
+  return (
+    <Pressable
+      {...(rest as PressableProps)}
+      style={[style, { borderRadius: radius.lg }]}>
+      {children}
+    </Pressable>
+  );
+}
+
 export default function MainTabs() {
+  const insets = useSafeAreaInsets();
   return (
     <Tab.Navigator
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: colors.primary,
+        // The active tab sits on a green pill with a white icon and label.
+        tabBarActiveTintColor: colors.onDark,
+        tabBarActiveBackgroundColor: colors.primary,
         tabBarInactiveTintColor: colors.textMuted,
         tabBarLabelStyle: { fontFamily: fonts.regular, fontSize: 12 },
+        // Taller than the default so the pill has room around the icon and label.
+        tabBarStyle: {
+          backgroundColor: colors.card,
+          borderTopWidth: 0,
+          height: 70 + insets.bottom,
+          paddingTop: 6,
+          paddingHorizontal: 6,
+        },
+        tabBarItemStyle: {
+          marginHorizontal: 2,
+          marginBottom: 6,
+        },
+        tabBarButton: PillTabButton,
       }}>
       <Tab.Screen
         name="Home"
@@ -40,6 +80,11 @@ export default function MainTabs() {
         name="AskAi"
         options={{ title: 'Ask AI', tabBarIcon: tabIcon(MessageCircle) }}>
         {() => <PlaceholderScreen title="Ask AI" />}
+      </Tab.Screen>
+      <Tab.Screen
+        name="Learn"
+        options={{ title: 'Learn', tabBarIcon: tabIcon(BookOpen) }}>
+        {() => <PlaceholderScreen title="Learn" />}
       </Tab.Screen>
       <Tab.Screen
         name="Profile"

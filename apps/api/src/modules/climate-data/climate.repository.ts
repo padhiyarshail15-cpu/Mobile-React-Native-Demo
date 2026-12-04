@@ -16,8 +16,61 @@ export interface IngestLocation {
   lon: number;
 }
 
-// Writes the five NASA POWER dataset rows (idempotent) and returns each variable's dataset id.
+// One monthly dataset row, from any provider.
+export interface DatasetDefinition {
+  provider: string;
+  name: string;
+  variable: string;
+  unit: string;
+  dataType: string;
+  spatialResolution: string;
+  coverageStart: string;
+  sourceUrl: string;
+  licence: string;
+  attribution: string;
+  limitations: string[];
+}
+
+// Writes one dataset row (idempotent) and returns its id.
 // The conflict target is the UNIQUE (provider, name, variable) from 002_create_datasets.sql.
+export async function upsertDataset(
+  db: Queryable,
+  definition: DatasetDefinition
+): Promise<number> {
+  const { rows } = await db.query<{ id: string }>(
+    `INSERT INTO datasets
+       (provider, name, variable, unit, data_type, spatial_resolution, temporal_resolution,
+        coverage_start, coverage_end, source_url, licence, attribution, limitations)
+     VALUES ($1, $2, $3, $4, $5, $6, 'monthly', $7, NULL, $8, $9, $10, $11)
+     ON CONFLICT (provider, name, variable) DO UPDATE SET
+       unit = EXCLUDED.unit,
+       data_type = EXCLUDED.data_type,
+       spatial_resolution = EXCLUDED.spatial_resolution,
+       temporal_resolution = EXCLUDED.temporal_resolution,
+       coverage_start = EXCLUDED.coverage_start,
+       source_url = EXCLUDED.source_url,
+       licence = EXCLUDED.licence,
+       attribution = EXCLUDED.attribution,
+       limitations = EXCLUDED.limitations
+     RETURNING id`,
+    [
+      definition.provider,
+      definition.name,
+      definition.variable,
+      definition.unit,
+      definition.dataType,
+      definition.spatialResolution,
+      definition.coverageStart,
+      definition.sourceUrl,
+      definition.licence,
+      definition.attribution,
+      definition.limitations,
+    ]
+  );
+  return Number(rows[0].id);
+}
+
+// Writes the five NASA POWER dataset rows (idempotent) and returns each variable's dataset id.
 export async function upsertDatasets(
   db: Queryable,
   variables: readonly NasaPowerVariable[]
@@ -25,37 +78,20 @@ export async function upsertDatasets(
   const ids = new Map<ClimateVariable, number>();
 
   for (const definition of variables) {
-    const { rows } = await db.query<{ id: string }>(
-      `INSERT INTO datasets
-         (provider, name, variable, unit, data_type, spatial_resolution, temporal_resolution,
-          coverage_start, coverage_end, source_url, licence, attribution, limitations)
-       VALUES ($1, $2, $3, $4, $5, $6, 'monthly', $7, NULL, $8, $9, $10, $11)
-       ON CONFLICT (provider, name, variable) DO UPDATE SET
-         unit = EXCLUDED.unit,
-         data_type = EXCLUDED.data_type,
-         spatial_resolution = EXCLUDED.spatial_resolution,
-         temporal_resolution = EXCLUDED.temporal_resolution,
-         coverage_start = EXCLUDED.coverage_start,
-         source_url = EXCLUDED.source_url,
-         licence = EXCLUDED.licence,
-         attribution = EXCLUDED.attribution,
-         limitations = EXCLUDED.limitations
-       RETURNING id`,
-      [
-        NASA_POWER_PROVIDER,
-        definition.name,
-        definition.variable,
-        definition.unit,
-        definition.dataType,
-        definition.spatialResolution,
-        definition.coverageStart,
-        NASA_POWER_SOURCE_URL,
-        NASA_POWER_LICENCE,
-        NASA_POWER_ATTRIBUTION,
-        definition.limitations,
-      ]
-    );
-    ids.set(definition.variable, Number(rows[0].id));
+    const id = await upsertDataset(db, {
+      provider: NASA_POWER_PROVIDER,
+      name: definition.name,
+      variable: definition.variable,
+      unit: definition.unit,
+      dataType: definition.dataType,
+      spatialResolution: definition.spatialResolution,
+      coverageStart: definition.coverageStart,
+      sourceUrl: NASA_POWER_SOURCE_URL,
+      licence: NASA_POWER_LICENCE,
+      attribution: NASA_POWER_ATTRIBUTION,
+      limitations: definition.limitations,
+    });
+    ids.set(definition.variable, id);
   }
 
   return ids;
@@ -140,6 +176,41 @@ export async function upsertObservations(
       input.datasetId,
       input.observations.map(o => o.periodStart),
       input.observations.map(o => o.value),
+      input.providerVersion,
+      input.retrievedAt,
+    ]
+  );
+  return rowCount ?? 0;
+}
+
+export interface UpsertGlobalAnomaliesInput {
+  datasetId: number;
+  years: Array<{ year: number; value: number }>;
+  providerVersion: string;
+  retrievedAt: Date;
+}
+
+// One statement for the whole global series. GISS revises past years, so existing rows are updated.
+export async function upsertGlobalAnomalies(
+  db: Queryable,
+  input: UpsertGlobalAnomaliesInput
+): Promise<number> {
+  if (input.years.length === 0) {
+    return 0;
+  }
+  const { rowCount } = await db.query(
+    `INSERT INTO global_temperature_anomalies
+       (dataset_id, year, value, provider_version, retrieved_at)
+     SELECT $1, y.year, y.value, $4, $5
+     FROM unnest($2::int[], $3::numeric[]) AS y(year, value)
+     ON CONFLICT (dataset_id, year) DO UPDATE SET
+       value = EXCLUDED.value,
+       provider_version = EXCLUDED.provider_version,
+       retrieved_at = EXCLUDED.retrieved_at`,
+    [
+      input.datasetId,
+      input.years.map(y => y.year),
+      input.years.map(y => y.value),
       input.providerVersion,
       input.retrievedAt,
     ]

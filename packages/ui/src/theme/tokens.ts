@@ -13,6 +13,19 @@ export const colors = {
   precipitation: '#3B82F6',
   solar: '#F59E0B',
   humidity: '#14B8A6',
+  // Home hero: a dark green wash over the photo, with light text on top.
+  hero: '#0E3B2C',
+  heroGlass: 'rgba(14, 59, 44, 0.78)',
+  onDark: '#FFFFFF',
+  onDarkMuted: 'rgba(255, 255, 255, 0.82)',
+  leaf: '#22C55E',
+  mint: '#BBF7D0',
+  // How big a temperature change is (see features/warming/present.ts).
+  warmingSlight: '#F59E0B',
+  warmingModerate: '#F97316',
+  warmingHigh: '#EF4444',
+  warmingCooling: '#60A5FA',
+  warmingGlow: '#FACC15',
 } as const;
 
 export const spacing = {
@@ -28,6 +41,7 @@ export const radius = {
   sm: 8,
   md: 12,
   lg: 16,
+  xl: 24,
   pill: 999,
 } as const;
 
@@ -37,6 +51,7 @@ export const radius = {
 export const fonts = {
   regular: 'Inter-Regular',
   semibold: 'Inter-SemiBold',
+  bold: 'Inter-Bold',
 } as const;
 
 export const typography = {

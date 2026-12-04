@@ -1,7 +1,17 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+
 import request from 'supertest';
 
 import { createApp } from '../../app';
 import { createLogger } from '../../config/logger';
+import {
+  GISTEMP_ATTRIBUTION,
+  GISTEMP_DATASETS,
+  GISTEMP_LICENCE,
+  GISTEMP_SOURCE_URL,
+} from '../../providers/gistemp/datasets';
+import { parseGlobalCsv } from '../../providers/gistemp/global';
 import {
   NASA_POWER_ATTRIBUTION,
   NASA_POWER_LICENCE,
@@ -75,6 +85,8 @@ function setup() {
       ])
     ),
     markerPlaces: jest.fn().mockResolvedValue([]),
+    gistempObservations: jest.fn(),
+    globalAnomalies: jest.fn(),
   };
   const app = createApp({
     corsOrigins: [],
@@ -428,6 +440,8 @@ describe('POST /api/v1/climate/compare', () => {
         ),
       retrievalInfo: jest.fn().mockResolvedValue(new Map()),
       markerPlaces: jest.fn().mockResolvedValue([]),
+      gistempObservations: jest.fn(),
+      globalAnomalies: jest.fn(),
     };
     const app = createApp({
       corsOrigins: [],
@@ -610,6 +624,8 @@ describe('GET /api/v1/climate/map-markers', () => {
       monthlyObservationsForVariable: jest.fn(),
       retrievalInfo: jest.fn(),
       markerPlaces: jest.fn().mockImplementation(async () => places()),
+      gistempObservations: jest.fn(),
+      globalAnomalies: jest.fn(),
     };
     const app = createApp({
       corsOrigins: [],
@@ -674,5 +690,166 @@ describe('GET /api/v1/climate/map-markers', () => {
     clock.now = new Date('2026-12-01T01:00:01Z');
     await request(app).get('/api/v1/climate/map-markers');
     expect(repository.markerPlaces).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('GET /api/v1/climate/warming', () => {
+  // 250 km anomalies: 0 in 1951-1980, +0.9 from 1981 on.
+  const anomalies: MonthValue[] = [];
+  for (let year = 1951; year <= 2025; year += 1) {
+    for (let month = 1; month <= 12; month += 1) {
+      anomalies.push({ year, month, value: year <= 1980 ? 0 : 0.9 });
+    }
+  }
+
+  function withGistemp(grid250: MonthValue[] = anomalies) {
+    const ctx = setup();
+    ctx.repository.gistempObservations.mockResolvedValue({
+      datasets: GISTEMP_DATASETS.map((d, i) => ({
+        id: 50 + i,
+        name: d.name,
+        grid: d.grid,
+        unit: d.unit,
+        dataType: d.dataType,
+        spatialResolution: d.spatialResolution,
+        sourceUrl: GISTEMP_SOURCE_URL,
+        licence: GISTEMP_LICENCE,
+        attribution: GISTEMP_ATTRIBUTION,
+        limitations: d.limitations,
+      })),
+      months: new Map([['250km', grid250]]),
+      retrieval: new Map(),
+    });
+    return ctx;
+  }
+
+  it('returns the change since 1951-1980 with both temperatures', async () => {
+    const { app, repository } = withGistemp();
+
+    const res = await request(app).get('/api/v1/climate/warming?locationId=1');
+
+    expect(res.status).toBe(200);
+    expect(repository.gistempObservations).toHaveBeenCalledWith(1);
+    expect(repository.monthlyObservationsForVariable).toHaveBeenCalledWith(
+      1,
+      'temperature',
+      2011,
+      expect.any(Number)
+    );
+    expect(res.body.meta).toEqual({});
+    expect(res.body.data).toMatchObject({
+      location: ahmedabad,
+      available: true,
+      unit: '°C',
+      grid: '250km',
+      change: 0.9,
+      // 14 years at 20 °C and 2025 at 21 °C.
+      recent: { label: '2011–2025', years: 15, value: 20.066667 },
+      baseline: {
+        label: '1951–1980',
+        years: 30,
+        value: 19.166667,
+        estimated: true,
+      },
+    });
+    expect(res.body.data.provenance.change.sourceName).toBe('NASA GISS');
+    expect(res.body.data.provenance.temperature.sourceName).toBe('NASA POWER');
+  });
+
+  it('says why when there is no GISTEMP data yet', async () => {
+    const { app } = withGistemp([]);
+
+    const res = await request(app).get('/api/v1/climate/warming?locationId=1');
+
+    expect(res.status).toBe(200);
+    expect(res.body.data).toMatchObject({
+      available: false,
+      reason: 'no_data',
+      change: null,
+    });
+  });
+
+  it('answers 404 for an unknown place', async () => {
+    const { app, repository } = withGistemp();
+    repository.findLocation.mockResolvedValue(null);
+
+    const res = await request(app).get(
+      '/api/v1/climate/warming?locationId=999'
+    );
+
+    expect(res.status).toBe(404);
+    expect(res.body.error.code).toBe('LOCATION_NOT_FOUND');
+    expect(repository.gistempObservations).not.toHaveBeenCalled();
+  });
+
+  it('rejects a bad locationId', async () => {
+    const { app } = withGistemp();
+
+    const res = await request(app).get('/api/v1/climate/warming?locationId=x');
+
+    expect(res.status).toBe(400);
+  });
+});
+
+describe('GET /api/v1/climate/global-warming', () => {
+  const years = parseGlobalCsv(
+    readFileSync(
+      path.join(
+        __dirname,
+        '../../providers/gistemp/fixtures/GLB.Ts+dSST-2026-12-04.csv'
+      ),
+      'utf8'
+    )
+  );
+
+  function withGlobal(stored = years) {
+    const ctx = setup();
+    ctx.repository.globalAnomalies.mockResolvedValue({
+      dataset: null,
+      years: stored,
+      retrieval: null,
+    });
+    return ctx;
+  }
+
+  it('returns the world against 1850-1900 with the Paris lines', async () => {
+    const { app, repository } = withGlobal();
+
+    const res = await request(app).get('/api/v1/climate/global-warming');
+
+    expect(res.status).toBe(200);
+    expect(res.headers['cache-control']).toBe('public, max-age=3600');
+    expect(res.body.data).toMatchObject({
+      available: true,
+      baseline: '1850–1900',
+      offset: 0.1865,
+      latest: { year: 2025, value: 1.3765 },
+      recentMean: { label: '2016–2025', value: 1.2005 },
+      thresholds: [1.5, 2],
+    });
+    expect(res.body.data.series).toHaveLength(146);
+    expect(repository.globalAnomalies).toHaveBeenCalledTimes(1);
+  });
+
+  it('reuses the answer for an hour', async () => {
+    const { app, repository } = withGlobal();
+
+    await request(app).get('/api/v1/climate/global-warming');
+    await request(app).get('/api/v1/climate/global-warming');
+
+    expect(repository.globalAnomalies).toHaveBeenCalledTimes(1);
+  });
+
+  it('says why before the first ingest', async () => {
+    const { app } = withGlobal([]);
+
+    const res = await request(app).get('/api/v1/climate/global-warming');
+
+    expect(res.status).toBe(200);
+    expect(res.body.data).toMatchObject({
+      available: false,
+      reason: 'no_data',
+      series: [],
+    });
   });
 });
