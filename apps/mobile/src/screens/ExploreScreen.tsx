@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import type { ReactElement } from 'react';
 
 import { FlatList, View } from 'react-native';
 
@@ -6,36 +7,26 @@ import type { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
 import type { CompositeScreenProps } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { Map as MapIcon } from 'lucide-react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 
-import {
-  Chip,
-  EmptyState,
-  ErrorState,
-  Header,
-  IconButton,
-  LoadingState,
-  Text,
-} from '@repo/ui';
+import { ErrorState, IconButton, LoadingState, Text } from '@repo/ui';
 import { FEATURES } from '~/config/features';
-import { LocationRow } from '~/features/locations/components/LocationRow';
-import { SearchInput } from '~/features/locations/components/SearchInput';
-import { TypeFilterSheet } from '~/features/locations/components/TypeFilterSheet';
-import { UseMyLocation } from '~/features/locations/components/UseMyLocation';
+import { ExploreHeader } from '~/features/locations/components/ExploreHeader/ExploreHeader';
+import { LocationRow } from '~/features/locations/components/LocationRow/LocationRow';
+import { NoLocationsFound } from '~/features/locations/components/NoLocationsFound/NoLocationsFound';
+import { PopularLocations } from '~/features/locations/components/PopularLocations/PopularLocations';
+import { RecentLocations } from '~/features/locations/components/RecentLocations/RecentLocations';
+import { SectionHeader } from '~/features/locations/components/SectionHeader/SectionHeader';
+import { TypeFilterBar } from '~/features/locations/components/TypeFilterBar/TypeFilterBar';
+import { UseMyLocation } from '~/features/locations/components/UseMyLocation/UseMyLocation';
 import {
   MIN_QUERY_LENGTH,
   SEARCH_DEBOUNCE_MS,
   isSearchActive,
   useLocationSearchQuery,
-  usePopularLocationsQuery,
 } from '~/features/locations/queries';
 import { useRecentsStore } from '~/features/locations/recentsStore';
 import { useSelectedLocationStore } from '~/features/locations/selectedLocationStore';
-import {
-  LOCATION_LEVEL_LABELS,
-  type Location,
-  type LocationLevel,
-} from '~/features/locations/types';
+import type { Location, LocationLevel } from '~/features/locations/types';
 import { useDebouncedValue } from '~/hooks/useDebouncedValue';
 import type { MainTabParamList, RootStackParamList } from '~/navigation/types';
 
@@ -53,7 +44,6 @@ export default function ExploreScreen({ navigation }: ExploreScreenProps) {
   const styles = useStyles();
   const [text, setText] = useState('');
   const [type, setType] = useState<LocationLevel | undefined>();
-  const [sheetOpen, setSheetOpen] = useState(false);
 
   const recents = useRecentsStore(state => state.recents);
   const addRecent = useRecentsStore(state => state.addRecent);
@@ -76,17 +66,65 @@ export default function ExploreScreen({ navigation }: ExploreScreenProps) {
   const searching = isSearchActive(filters);
 
   const search = useLocationSearchQuery(filters);
-  const popular = usePopularLocationsQuery();
-  const list = searching ? search : popular;
+  const rows = searching && !search.isError ? search.data ?? [] : [];
 
   const showShortHint = trimmed.length > 0 && trimmed.length < MIN_QUERY_LENGTH;
-  const rows = list.data ?? [];
+  const shortHint = showShortHint ? (
+    <Text variant="caption" muted style={styles.padded}>
+      Type at least {MIN_QUERY_LENGTH} characters to search.
+    </Text>
+  ) : null;
 
-  const header = (
-    <View style={styles.header}>
-      <Header
-        title="Explore"
-        right={
+  const places = (
+    <View style={styles.sections}>
+      {shortHint}
+      <View style={styles.padded}>
+        <UseMyLocation onFound={chooseLocation} />
+      </View>
+      <View style={styles.padded}>
+        <RecentLocations
+          places={recents}
+          onSelect={chooseLocation}
+          onClear={clearRecents}
+        />
+      </View>
+      <PopularLocations onSelect={chooseLocation} />
+    </View>
+  );
+
+  const resultsTitle = (
+    <View style={styles.resultsTitle}>
+      {shortHint}
+      {rows.length > 0 ? (
+        <View style={styles.padded}>
+          <SectionHeader title={`Results (${rows.length})`} />
+        </View>
+      ) : null}
+    </View>
+  );
+
+  let empty: ReactElement | undefined;
+  if (searching && search.isPending) {
+    empty = <LoadingState message="Searching…" />;
+  } else if (searching && search.isError) {
+    empty = (
+      <ErrorState
+        message={search.error.message}
+        onRetry={() => {
+          search.refetch();
+        }}
+      />
+    );
+  } else if (searching) {
+    empty = <NoLocationsFound query={filters.q ?? ''} type={type} />;
+  }
+
+  return (
+    <View style={styles.container}>
+      <ExploreHeader
+        query={text}
+        onChangeQuery={setText}
+        action={
           FEATURES.map ? (
             <IconButton
               icon={MapIcon}
@@ -96,85 +134,25 @@ export default function ExploreScreen({ navigation }: ExploreScreenProps) {
           ) : undefined
         }
       />
-      <SearchInput value={text} onChangeText={setText} />
-      <Chip
-        label={`Type: ${type ? LOCATION_LEVEL_LABELS[type] : 'All'}`}
-        selected={type !== undefined}
-        onPress={() => setSheetOpen(true)}
-        accessibilityHint="Opens the type filter"
-      />
-      <UseMyLocation onFound={chooseLocation} />
-      {showShortHint ? (
-        <Text variant="caption" style={styles.hint}>
-          Type at least {MIN_QUERY_LENGTH} characters to search.
-        </Text>
-      ) : null}
-
-      {!searching && recents.length > 0 ? (
-        <View>
-          <View style={styles.sectionTitle}>
-            <Text variant="heading">Recent</Text>
-            <Chip label="Clear" onPress={clearRecents} />
-          </View>
-          {recents.map(location => (
-            <LocationRow
-              key={location.id}
-              location={location}
-              onPress={chooseLocation}
-            />
-          ))}
-        </View>
-      ) : null}
-
-      <View style={styles.sectionTitle}>
-        <Text variant="heading">{searching ? 'Results' : 'Popular'}</Text>
-      </View>
-    </View>
-  );
-
-  let empty = null;
-  if (list.isPending) {
-    empty = <LoadingState message="Searching…" />;
-  } else if (list.isError) {
-    empty = (
-      <ErrorState
-        message={list.error.message}
-        onRetry={() => {
-          list.refetch();
-        }}
-      />
-    );
-  } else if (rows.length === 0) {
-    empty = (
-      <EmptyState
-        title="No locations found"
-        message="Check the spelling, or try a different search or type filter."
-      />
-    );
-  }
-
-  return (
-    <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
+      <TypeFilterBar selected={type} onSelect={setType} />
       <FlatList<Location>
-        data={list.isError ? [] : rows}
+        data={rows}
         keyExtractor={location => String(location.id)}
         renderItem={({ item }) => (
-          <LocationRow location={item} onPress={chooseLocation} />
+          <View style={styles.padded}>
+            <LocationRow
+              location={item}
+              query={filters.q}
+              onPress={chooseLocation}
+            />
+          </View>
         )}
-        ListHeaderComponent={header}
-        ListEmptyComponent={empty ?? undefined}
+        ListHeaderComponent={searching ? resultsTitle : places}
+        ListEmptyComponent={empty}
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
       />
-      <TypeFilterSheet
-        visible={sheetOpen}
-        selected={type}
-        onSelect={next => {
-          setType(next);
-          setSheetOpen(false);
-        }}
-        onClose={() => setSheetOpen(false)}
-      />
-    </SafeAreaView>
+    </View>
   );
 }

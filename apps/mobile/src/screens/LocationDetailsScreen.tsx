@@ -14,10 +14,13 @@ import {
   LoadingState,
   Text,
 } from '@repo/ui';
-import { HistoryTab } from '~/features/climate/components/HistoryTab';
-import { MetricsTab } from '~/features/climate/components/MetricsTab';
-import { OverviewTab } from '~/features/climate/components/OverviewTab';
-import { useClimateIndicatorsQuery } from '~/features/climate/queries';
+import { HistoryTab } from '~/features/climate/components/HistoryTab/HistoryTab';
+import { OverviewTab } from '~/features/climate/components/OverviewTab/OverviewTab';
+import { defaultHistoryRange } from '~/features/climate/historyPeriod';
+import {
+  useClimateHistoryQuery,
+  useClimateIndicatorsQuery,
+} from '~/features/climate/queries';
 import { buildShareMessage, shareClimate } from '~/features/climate/share';
 import { isSaved, useSavedStore } from '~/features/locations/savedStore';
 import { LOCATION_LEVEL_LABELS } from '~/features/locations/types';
@@ -30,10 +33,10 @@ export type LocationDetailsScreenProps = NativeStackScreenProps<
   'LocationDetails'
 >;
 
+// History is first and opens by default: every year against 1951–1980.
 const TABS = [
-  { key: 'overview', label: 'Overview' },
   { key: 'history', label: 'History' },
-  { key: 'metrics', label: 'Metrics' },
+  { key: 'overview', label: 'Overview' },
 ] as const;
 
 type TabKey = (typeof TABS)[number]['key'];
@@ -43,14 +46,21 @@ export default function LocationDetailsScreen({
   navigation,
 }: LocationDetailsScreenProps) {
   const styles = useStyles();
-  const { location, initialTab = 'overview' } = route.params;
+  const { location, initialTab = 'history' } = route.params;
   const [tab, setTab] = useState<TabKey>(initialTab);
   const query = useClimateIndicatorsQuery(location.id);
   const saved = useSavedStore(state => isSaved(state.saved, location.id));
   const toggleSaved = useSavedStore(state => state.toggle);
 
+  const range = defaultHistoryRange(new Date().getUTCFullYear());
+  const history = useClimateHistoryQuery({
+    locationId: location.id,
+    from: range.from,
+    to: range.to,
+  });
+
   // Sharing needs the numbers, so the button stays off until they have loaded.
-  const shareMessage = query.data ? buildShareMessage(query.data) : null;
+  const shareMessage = history.data ? buildShareMessage(history.data) : null;
 
   return (
     <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
@@ -121,13 +131,12 @@ export default function LocationDetailsScreen({
               {tab === 'overview' ? <OverviewTab data={query.data} /> : null}
               {tab === 'history' ? (
                 <HistoryTab
-                  data={query.data}
-                  onOpenMetricDetails={() =>
-                    navigation.navigate('MetricDetails', { location })
+                  locationId={location.id}
+                  onChooseLocation={() =>
+                    navigation.navigate('MainTabs', { screen: 'Explore' })
                   }
                 />
               ) : null}
-              {tab === 'metrics' ? <MetricsTab data={query.data} /> : null}
             </>
           ) : null}
         </View>

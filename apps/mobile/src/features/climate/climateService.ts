@@ -1,9 +1,11 @@
 import { apiGet } from '~/api/httpClient';
 
 import type {
+  ClimateHistory,
   ClimateIndicators,
   ClimateSummary,
   ClimateTimeseries,
+  HistoryParams,
   TimeseriesParams,
 } from './types';
 
@@ -41,6 +43,17 @@ export async function getClimateTimeseries(
       from: params.from,
       to: params.to,
     },
+    signal,
+  });
+  return data;
+}
+
+export async function getClimateHistory(
+  params: HistoryParams,
+  signal?: AbortSignal
+): Promise<ClimateHistory> {
+  const { data } = await apiGet<ClimateHistory>('/climate/history', {
+    params: { locationId: params.locationId, from: params.from, to: params.to },
     signal,
   });
   return data;

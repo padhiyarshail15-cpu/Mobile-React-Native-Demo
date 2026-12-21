@@ -6,8 +6,3 @@ export const PLACE_COLORS = {
   first: colors.primary,
   second: colors.accent,
 } as const;
-
-// A difference between two relative humidities is in percentage points, not percent.
-export function anomalyUnit(unit: string): string {
-  return unit === '%' ? 'points' : unit;
-}

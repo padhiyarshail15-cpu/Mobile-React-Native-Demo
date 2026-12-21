@@ -7,7 +7,7 @@ import type { GlobalWarmingDisplay } from '~/features/globalWarming/present';
 import type { GlobalYearValue } from '~/features/globalWarming/types';
 
 import { GlobalWarmingChart } from './GlobalWarmingChart';
-import { BAND_COLORS } from './WarmingCard';
+import { BAND_COLORS } from './WarmingCard/WarmingCard';
 import { useStyles } from './WorldWarmingCard.styles';
 
 export type WorldWarmingCardState =

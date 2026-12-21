@@ -22,16 +22,21 @@ import type {
 // Rules in docs/climatelens/GISTEMP_SPIKE.md.
 
 export const WARMING_BASELINE_LABEL = `${GISTEMP_BASELINE_START_YEAR}–${GISTEMP_BASELINE_END_YEAR}`;
-export const RECENT_START_YEAR = 2011;
+// "Recent" is the last full years, the same period the location screen shows. The caller says which.
+export const RECENT_YEARS = 10;
 // 25 of 30 years (above 80%): a few missing station years barely move a 30-year mean.
 export const MIN_BASELINE_YEARS = 25;
-export const MIN_RECENT_YEARS = 10;
+// 8 of 10, so one or two missing station years do not move a place to an older or coarser series.
+export const MIN_RECENT_YEARS = 8;
 
 // The 250 km grid is more local; the 1200 km grid fills its gaps.
 const GRID_ORDER: GistempGrid[] = GISTEMP_DATASETS.map(d => d.grid);
 
 export interface WarmingInput {
   location: ClimateLocation;
+  // The recent years, first and last included.
+  from: number;
+  to: number;
   gistemp: {
     datasets: GistempDatasetInfo[];
     months: Map<GistempGrid, MonthValue[]>;
@@ -106,7 +111,7 @@ function chooseGrid(
       continue;
     }
 
-    const recent = years.filter(y => y >= RECENT_START_YEAR);
+    const recent = years.filter(y => y >= input.from && y <= input.to);
     const shared = recent.filter(y => temperature.has(y));
     if (shared.length >= MIN_RECENT_YEARS) {
       return {

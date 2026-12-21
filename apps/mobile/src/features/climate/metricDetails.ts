@@ -1,56 +1,100 @@
 import { formatAnomaly, formatMetric } from './format';
+import { baselineLabel } from './historyPresent';
 import { VARIABLE_META, dataTypeLabel } from './present';
-import type { ClimateVariable, VariableIndicator } from './types';
+import type { HistoryVariable, HistoryVariableResult } from './types';
 
-// Rain is a yearly total; every other variable is a yearly average.
-export const VALUE_KIND: Record<ClimateVariable, string> = {
-  temperature: 'Annual average',
-  precipitation: 'Annual total',
-  humidity: 'Annual average',
-  wind: 'Annual average',
-  solar: 'Annual average',
-};
-
-// What the number means and which unit it is in, in one line per variable.
-export const UNIT_NOTES: Record<ClimateVariable, string> = {
-  temperature: 'Air temperature at 2 m above the ground, in °C.',
+// What the number means, in one or two sentences per variable.
+export const UNIT_NOTES: Record<HistoryVariable, string> = {
+  temperature:
+    'The change is measured by weather stations (NASA GISTEMP). The average temperatures are from NASA POWER, and the one for 1951–1980 is an estimate.',
   precipitation:
-    'Millimetres of rain in the year. NASA gives mm per day, so each month is multiplied by its days and added up.',
+    'Millimetres of rain in a year, measured by rain gauges and added up from monthly totals.',
   humidity: 'Relative humidity at 2 m above the ground, in %.',
   wind: 'Wind speed at 10 m above the ground, in metres per second.',
   solar: 'Sunlight reaching the ground, in kWh per m² per day.',
 };
 
-// One sentence about the last complete year, worked out from numbers the API already gave.
-export function metricInsight(variable: VariableIndicator): string | null {
-  const year = variable.lastCompleteYear;
-  const baseline = variable.baseline;
-  if (!year || !baseline) {
-    return null;
-  }
+// The word for a year above and below the baseline.
+const CHANGE_WORDS: Record<HistoryVariable, { up: string; down: string }> = {
+  temperature: { up: 'warmer', down: 'cooler' },
+  precipitation: { up: 'wetter', down: 'drier' },
+  humidity: { up: 'more humid', down: 'less humid' },
+  wind: { up: 'windier', down: 'calmer' },
+  solar: { up: 'sunnier', down: 'less sunny' },
+};
 
-  const { label, decimals, anomalyDecimals } = VARIABLE_META[variable.variable];
-  const verb = variable.variable === 'precipitation' ? 'totalled' : 'averaged';
-  const value = formatMetric(year.value, decimals, variable.unit);
-  const signed = formatAnomaly(year.anomaly, anomalyDecimals, variable.unit);
-
+// "0.7 °C warmer", or null when the change rounds to nothing.
+function changeWords(
+  { variable, unit }: HistoryVariableResult,
+  anomaly: number
+): string | null {
+  const signed = formatAnomaly(
+    anomaly,
+    VARIABLE_META[variable].anomalyDecimals,
+    unit
+  );
+  const words = CHANGE_WORDS[variable];
   // The sign comes from the rounded number, so "−0.0" never reads as below.
-  let comparison = 'about the same as';
   if (signed.startsWith('+')) {
-    comparison = `${signed.slice(1)} above`;
-  } else if (signed.startsWith('−')) {
-    comparison = `${signed.slice(1)} below`;
+    return `${signed.slice(1)} ${words.up}`;
   }
-  return `${label} in ${year.year} ${verb} ${value}, ${comparison} the ${baseline.period} average.`;
+  if (signed.startsWith('−')) {
+    return `${signed.slice(1)} ${words.down}`;
+  }
+  return null;
 }
 
-// The newest retrieval date over all variables, or null when nothing has been retrieved.
-// ISO timestamps sort as text.
-export function lastUpdated(variables: VariableIndicator[]): string | null {
-  const dates = variables
-    .map(variable => variable.provenance?.retrievedAt)
-    .filter((date): date is string => typeof date === 'string');
-  return dates.length === 0 ? null : dates.reduce((a, b) => (a > b ? a : b));
+// The years a result covers: "2016–2025", or "2025" for a single year.
+export function yearsLabel({ points }: HistoryVariableResult): string {
+  const first = points[0]?.year;
+  const last = points[points.length - 1]?.year;
+  if (first === undefined || last === undefined) {
+    return '';
+  }
+  return first === last ? String(first) : `${first}–${last}`;
+}
+
+// What the chosen years show against the baseline, then the latest year on its own.
+export function metricInsight(result: HistoryVariableResult): string | null {
+  const { summary } = result;
+  if (!result.available || !summary) {
+    return null;
+  }
+  const baseline = `the ${baselineLabel(result)} average`;
+  const change = changeWords(result, summary.meanAnomaly);
+  const sentence = change
+    ? `${yearsLabel(result)} was ${change} than ${baseline}.`
+    : `${yearsLabel(result)} was about the same as ${baseline}.`;
+  if (summary.years < 2) {
+    return sentence;
+  }
+  const latest =
+    changeWords(result, summary.latest.anomaly) ?? 'about the same';
+  return `${sentence} The latest year, ${summary.latest.year}, was ${latest}.`;
+}
+
+export interface AmountRow {
+  label: string;
+  value: string;
+}
+
+// The real amounts behind the change. Empty for temperature, which GISTEMP gives only as a change.
+export function amountRows(result: HistoryVariableResult): AmountRow[] {
+  const { baseline, summary, unit, variable } = result;
+  if (!baseline || baseline.value === null || !summary) {
+    return [];
+  }
+  const { decimals } = VARIABLE_META[variable];
+  return [
+    {
+      label: `${baseline.period} average`,
+      value: formatMetric(baseline.value, decimals, unit),
+    },
+    {
+      label: `${yearsLabel(result)} average`,
+      value: formatMetric(baseline.value + summary.meanAnomaly, decimals, unit),
+    },
+  ];
 }
 
 export interface DataSource {
@@ -60,15 +104,15 @@ export interface DataSource {
   variables: string[];
   // e.g. "Reanalysis", "Satellite-derived".
   dataTypes: string[];
+  // The newest download, or null when it is not known.
+  retrievedAt: string | null;
 }
 
-// One entry per distinct source and documentation link, so a place whose five variables all come
-// from NASA POWER shows one source, not five.
-export function dataSources(variables: VariableIndicator[]): DataSource[] {
+// One entry per distinct source and documentation link, so humidity, wind and solar show NASA POWER once.
+export function dataSources(results: HistoryVariableResult[]): DataSource[] {
   const sources = new Map<string, DataSource>();
 
-  for (const variable of variables) {
-    const provenance = variable.provenance;
+  for (const { variable, provenance } of results) {
     if (!provenance) {
       continue;
     }
@@ -78,11 +122,20 @@ export function dataSources(variables: VariableIndicator[]): DataSource[] {
       url: provenance.sourceUrl,
       variables: [],
       dataTypes: [],
+      retrievedAt: null,
     };
-    source.variables.push(VARIABLE_META[variable.variable].label);
+    source.variables.push(VARIABLE_META[variable].label);
     const dataType = dataTypeLabel(provenance.dataType);
     if (!source.dataTypes.includes(dataType)) {
       source.dataTypes.push(dataType);
+    }
+    // ISO timestamps sort as text.
+    const { retrievedAt } = provenance;
+    if (
+      retrievedAt &&
+      (source.retrievedAt === null || retrievedAt > source.retrievedAt)
+    ) {
+      source.retrievedAt = retrievedAt;
     }
     sources.set(key, source);
   }

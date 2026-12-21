@@ -83,6 +83,8 @@ function input(
   };
   return {
     location: bengaluru,
+    from: 2016,
+    to: 2025,
     gistemp: {
       datasets: gistempDatasets,
       months: new Map(
@@ -114,25 +116,25 @@ function input(
 }
 
 describe('buildWarming', () => {
-  it('compares 2011 to the last complete year with 1951-1980', () => {
+  it('compares the last ten years with 1951-1980', () => {
     const result = buildWarming(input());
 
     expect(result.available).toBe(true);
     expect(result.grid).toBe('250km');
     expect(result.change).toBe(0.9);
     expect(result.recent).toEqual({
-      label: '2011–2025',
-      startYear: 2011,
+      label: '2016–2025',
+      startYear: 2016,
       endYear: 2025,
-      years: 15,
-      value: 25,
+      years: 10,
+      value: 25.025,
     });
     expect(result.baseline).toEqual({
       label: '1951–1980',
       startYear: 1951,
       endYear: 1980,
       years: 30,
-      value: 24.1,
+      value: 24.125,
       estimated: true,
     });
     expect(result.unit).toBe('°C');
@@ -155,7 +157,7 @@ describe('buildWarming', () => {
     });
     expect(provenance.temperature).toMatchObject({
       sourceName: 'NASA POWER',
-      periodStart: '2011-01',
+      periodStart: '2016-01',
       periodEnd: '2025-12',
       baseline: '1951–1980',
       providerVersion: 'v2.10.1',
@@ -208,10 +210,10 @@ describe('buildWarming', () => {
   });
 
   it('only counts recent years that both datasets have', () => {
-    // NASA POWER is missing 2013, so it is left out of both averages.
-    const temperature = months(2011, 2025, year => (year === 2013 ? null : 25));
+    // NASA POWER is missing 2018, so it is left out of both averages.
+    const temperature = months(2011, 2025, year => (year === 2018 ? null : 25));
     const anomalies = months(1951, 2025, year =>
-      year <= 1980 ? 0 : year === 2013 ? 9 : 1
+      year <= 1980 ? 0 : year === 2018 ? 9 : 1
     );
 
     const result = buildWarming(
@@ -219,8 +221,8 @@ describe('buildWarming', () => {
     );
 
     expect(result.recent).toMatchObject({
-      label: '2011–2025',
-      years: 14,
+      label: '2016–2025',
+      years: 9,
       value: 25,
     });
     expect(result.change).toBe(1);
@@ -278,7 +280,7 @@ describe('buildWarming', () => {
     });
   });
 
-  it('is unavailable when fewer than 10 recent years are complete', () => {
+  it('is unavailable when fewer than 8 recent years are complete', () => {
     const result = buildWarming(
       input({ grids: { '250km': months(1951, 2019, () => 1) } })
     );

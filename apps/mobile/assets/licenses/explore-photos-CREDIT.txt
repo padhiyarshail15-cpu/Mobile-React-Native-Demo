@@ -1,0 +1,70 @@
+Photos on the Explore screen (apps/mobile/assets/images)
+
+All are from Wikimedia Commons and are each uploader's own work, released under CC0 or into the public domain. No
+attribution is required; they are credited here anyway. Licences were checked on each page on 18 December 2026.
+
+Changes made for ClimateLens: cropped, resized and re-compressed as JPEG. The app also draws colour gradients over them.
+The authors do not endorse ClimateLens.
+
+explore-hills.jpg
+  Title:   Green hills of tea plantations, Meghamalai
+  Author:  Deshna Subramanian (Wikimedia Commons user)
+  Taken:   2025-10-27
+  Source:  https://commons.wikimedia.org/wiki/File:Green_hills_of_tea_plantations,_Meghamalai.jpg
+  Licence: CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/)
+
+cities/ahmedabad.jpg
+  Title:   Sabarmati riverfront and Atal Pedestrian Bridge 05
+  Author:  Pravega (Wikimedia Commons user)
+  Taken:   2022-12-13
+  Source:  https://commons.wikimedia.org/wiki/File:Sabarmati_riverfront_and_Atal_Pedestrian_Bridge_05.jpg
+  Licence: CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/)
+
+cities/bengaluru.jpg
+  Title:   Vidhana Soudha, 14 February 2022
+  Author:  Wilhelm Tell DCCXLVI (Wikimedia Commons user)
+  Taken:   2022-02-14
+  Source:  https://commons.wikimedia.org/wiki/File:Vidhana_Soudha,_14_February_2022.jpg
+  Licence: CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/)
+
+cities/chennai.jpg
+  Title:   Chennai central view
+  Author:  Prasanth 05 (Wikimedia Commons user)
+  Taken:   2022-06-04
+  Source:  https://commons.wikimedia.org/wiki/File:Chennai_central_view.jpg
+  Licence: CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/)
+
+cities/delhi.jpg
+  Title:   INDIA GATE DELHI
+  Author:  Baap8969 (Wikimedia Commons user)
+  Taken:   2025-06-01
+  Source:  https://commons.wikimedia.org/wiki/File:INDIA_GATE_DELHI.jpg
+  Licence: CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/)
+
+cities/hyderabad.jpg
+  Title:   Charminar, Hyderabad, India 2012
+  Author:  Bhaskaranaidu (Wikimedia Commons user)
+  Taken:   not stated
+  Source:  https://commons.wikimedia.org/wiki/File:Charminar,_Hyderabad,_India_2012.jpg
+  Licence: Public domain, released by the author
+
+cities/kolkata.jpg
+  Title:   Victoria by nabarun
+  Author:  Nabarunsadhya (Wikimedia Commons user)
+  Taken:   2008-10-10
+  Source:  https://commons.wikimedia.org/wiki/File:Victoria_by_nabarun.jpg
+  Licence: Public domain, released by the author
+
+cities/london.jpg
+  Title:   Palace of Westminster as seen from Westminster Bridge
+  Author:  ThatsTheBoss (Wikimedia Commons user)
+  Taken:   2026-07-25
+  Source:  https://commons.wikimedia.org/wiki/File:Palace_of_Westminster_as_seen_from_Westminster_Bridge.jpg
+  Licence: CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/)
+
+cities/mumbai.jpg
+  Title:   Gatewayofindia
+  Author:  DarshanRane (Wikimedia Commons user)
+  Taken:   2012-08-25
+  Source:  https://commons.wikimedia.org/wiki/File:Gatewayofindia.jpg
+  Licence: CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/)

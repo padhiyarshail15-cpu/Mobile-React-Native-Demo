@@ -1,12 +1,7 @@
 import { colors } from '@repo/ui';
 
 import { UNAVAILABLE_LABEL, formatAnomaly, formatMetric } from './format';
-import type {
-  ClimateSummary,
-  ClimateVariable,
-  UnavailableReason,
-  VariableSummary,
-} from './types';
+import type { ClimateSummary, ClimateVariable, VariableSummary } from './types';
 
 interface VariableMeta {
   label: string;
@@ -69,18 +64,6 @@ export function dataTypeLabel(dataType: string): string {
   return DATA_TYPE_LABELS[dataType] ?? dataType;
 }
 
-const UNAVAILABLE_MESSAGES: Record<UnavailableReason, string> = {
-  no_data: 'No data is stored for this place yet.',
-  baseline_incomplete:
-    'The 1991–2020 baseline needs every year complete, and some are missing here.',
-};
-
-export function unavailableMessage(variable: VariableSummary): string {
-  return variable.reason
-    ? UNAVAILABLE_MESSAGES[variable.reason]
-    : 'Data not available.';
-}
-
 // A value is shown only when the API says it is available AND sent the current period.
 export function formatCurrentValue(variable: VariableSummary): string {
   if (!variable.available || !variable.current) {
@@ -100,17 +83,6 @@ export function formatCurrentAnomaly(variable: VariableSummary): string {
   return formatAnomaly(
     variable.current.anomaly,
     VARIABLE_META[variable.variable].anomalyDecimals,
-    variable.unit
-  );
-}
-
-export function formatBaselineValue(variable: VariableSummary): string {
-  if (!variable.available || !variable.baseline) {
-    return UNAVAILABLE_LABEL;
-  }
-  return formatMetric(
-    variable.baseline.value,
-    VARIABLE_META[variable.variable].decimals,
     variable.unit
   );
 }

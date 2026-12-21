@@ -11,8 +11,8 @@ import {
 } from 'react-native';
 
 import { Chip, EmptyState, ErrorState, LoadingState, Text } from '@repo/ui';
-import { LocationRow } from '~/features/locations/components/LocationRow';
-import { SearchInput } from '~/features/locations/components/SearchInput';
+import { LocationRow } from '~/features/locations/components/LocationRow/LocationRow';
+import { SearchInput } from '~/features/locations/components/SearchInput/SearchInput';
 import {
   MIN_QUERY_LENGTH,
   SEARCH_DEBOUNCE_MS,

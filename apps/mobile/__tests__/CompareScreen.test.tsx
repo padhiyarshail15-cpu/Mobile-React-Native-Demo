@@ -1,28 +1,35 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 
 import { ApiError } from '../src/api/errorMapper';
-import { postCompare } from '../src/features/comparison/comparisonService';
+import { getClimateHistory } from '../src/features/climate/climateService';
+import type { ClimateHistory } from '../src/features/climate/types';
 import {
   getPopularLocations,
   searchLocations,
 } from '../src/features/locations/locationsService';
 import type { Location } from '../src/features/locations/types';
+import { getClimateWarming } from '../src/features/warming/warmingService';
 import CompareScreen, {
   type CompareScreenProps,
 } from '../src/screens/CompareScreen';
 import {
-  ahmedabadVsGujarat,
-  ahmedabadVsMumbai,
-} from '../src/test-utils/comparisonFixtures';
+  ahmedabadHistory,
+  withoutHistory,
+} from '../src/test-utils/historyFixtures';
 import { renderWithProviders } from '../src/test-utils/renderWithProviders';
+import { bengaluruWarming } from '../src/test-utils/warmingFixtures';
 
 jest.mock(
   'react-native-safe-area-context',
   () => jest.requireActual('react-native-safe-area-context/jest/mock').default
 );
 
-jest.mock('../src/features/comparison/comparisonService', () => ({
-  postCompare: jest.fn(),
+jest.mock('../src/features/climate/climateService', () => ({
+  getClimateHistory: jest.fn(),
+}));
+
+jest.mock('../src/features/warming/warmingService', () => ({
+  getClimateWarming: jest.fn(),
 }));
 
 jest.mock('../src/features/locations/locationsService', () => ({
@@ -31,7 +38,12 @@ jest.mock('../src/features/locations/locationsService', () => ({
   getNearestLocation: jest.fn(),
 }));
 
-const mockedCompare = postCompare as jest.MockedFunction<typeof postCompare>;
+const mockedHistory = getClimateHistory as jest.MockedFunction<
+  typeof getClimateHistory
+>;
+const mockedWarming = getClimateWarming as jest.MockedFunction<
+  typeof getClimateWarming
+>;
 const mockedPopular = getPopularLocations as jest.MockedFunction<
   typeof getPopularLocations
 >;
@@ -85,10 +97,44 @@ async function choose(slot: string, name: string, description: string) {
 
 const currentYear = new Date().getUTCFullYear();
 
+// The Ahmedabad fixture for another place, with a different temperature change.
+function historyOf(location: Location, change = 0.8): ClimateHistory {
+  const { temperature } = ahmedabadHistory.variables;
+  return {
+    ...ahmedabadHistory,
+    location,
+    variables: {
+      ...ahmedabadHistory.variables,
+      temperature: {
+        ...temperature,
+        points: temperature.points.map(point => ({
+          ...point,
+          anomaly: change,
+        })),
+        summary: temperature.summary && {
+          ...temperature.summary,
+          meanAnomaly: change,
+        },
+      },
+    },
+  };
+}
+
+const TAKEAWAY =
+  'In 2022–2024, Mumbai had a bigger increase in temperature than Ahmedabad: +0.8 °C against +0.6 °C, each compared with its own 1951–1980 average.';
+
 describe('CompareScreen', () => {
   beforeEach(() => {
-    mockedCompare.mockReset();
-    mockedCompare.mockResolvedValue(ahmedabadVsMumbai);
+    mockedHistory.mockReset();
+    mockedHistory.mockImplementation(async ({ locationId }) => {
+      const other = [mumbai, gujarat].find(({ id }) => id === locationId);
+      return other ? historyOf(other) : ahmedabadHistory;
+    });
+    mockedWarming.mockReset();
+    mockedWarming.mockImplementation(async locationId => ({
+      ...bengaluruWarming,
+      location: { ...bengaluruWarming.location, id: locationId },
+    }));
     mockedPopular.mockResolvedValue([ahmedabad, mumbai, gujarat]);
     mockedSearch.mockResolvedValue([]);
   });
@@ -98,10 +144,12 @@ describe('CompareScreen', () => {
       renderCompare();
 
       expect(
-        screen.getByText('Choose two places to compare their climate.')
+        screen.getByText(
+          'Choose two places to compare how their climate has changed.'
+        )
       ).toBeOnTheScreen();
       expect(screen.getAllByText('Choose a place')).toHaveLength(2);
-      expect(mockedCompare).not.toHaveBeenCalled();
+      expect(mockedHistory).not.toHaveBeenCalled();
     });
 
     it('starts from the place it was opened for and asks for the second', () => {
@@ -113,7 +161,7 @@ describe('CompareScreen', () => {
       expect(
         screen.getByText('Choose a second place to compare with Ahmedabad.')
       ).toBeOnTheScreen();
-      expect(mockedCompare).not.toHaveBeenCalled();
+      expect(mockedHistory).not.toHaveBeenCalled();
     });
 
     it('opens a picker for the slot that was pressed', async () => {
@@ -160,7 +208,7 @@ describe('CompareScreen', () => {
         'Mumbai',
         'City · Maharashtra · IN'
       );
-      await screen.findByText(ahmedabadVsMumbai.takeaway);
+      await screen.findByText(TAKEAWAY);
 
       await choose('First place: Ahmedabad', 'Gujarat', 'State · IN');
 
@@ -168,8 +216,8 @@ describe('CompareScreen', () => {
         screen.getByRole('button', { name: 'First place: Gujarat' })
       ).toBeOnTheScreen();
       await waitFor(() =>
-        expect(mockedCompare).toHaveBeenLastCalledWith(
-          expect.objectContaining({ locationIds: [19, 2] }),
+        expect(mockedHistory).toHaveBeenLastCalledWith(
+          expect.objectContaining({ locationId: 19 }),
           expect.anything()
         )
       );
@@ -184,59 +232,40 @@ describe('CompareScreen', () => {
         'Mumbai',
         'City · Maharashtra · IN'
       );
-      await screen.findByText(ahmedabadVsMumbai.takeaway);
+      await screen.findByText(TAKEAWAY);
     }
 
-    it('asks for the last ten years of temperature once both places are chosen', async () => {
+    it('asks for the last ten full years of both places', async () => {
       await compareAhmedabadWithMumbai();
 
-      expect(mockedCompare).toHaveBeenCalledTimes(1);
-      expect(mockedCompare).toHaveBeenCalledWith(
-        {
-          locationIds: [1, 2],
-          variable: 'temperature',
-          from: currentYear - 9,
-          to: currentYear,
-        },
-        expect.anything()
-      );
+      expect(mockedHistory).toHaveBeenCalledTimes(2);
+      for (const locationId of [1, 2]) {
+        expect(mockedHistory).toHaveBeenCalledWith(
+          { locationId, from: currentYear - 10, to: currentYear - 1 },
+          expect.anything()
+        );
+      }
     });
 
-    it('shows the takeaway the server wrote', async () => {
+    it('shows a card per place against its own baseline, with the temperatures', async () => {
       await compareAhmedabadWithMumbai();
 
-      expect(screen.getByText('Key takeaway')).toBeOnTheScreen();
-      expect(screen.getByText(ahmedabadVsMumbai.takeaway)).toBeOnTheScreen();
+      expect(screen.getAllByText('vs 1951–1980')).toHaveLength(2);
+      expect(screen.getAllByText('2024 · +1.1 °C')).toHaveLength(2);
+      expect(await screen.findAllByText('≈23.5 °C')).toHaveLength(2);
     });
 
-    it("shows a card per place for the latest year both have, against each place's own baseline", async () => {
+    it('explains the chart and names the source', async () => {
       await compareAhmedabadWithMumbai();
 
-      expect(screen.getAllByText('Year 2025')).toHaveLength(2);
-      expect(screen.getByText('26.7 °C')).toBeOnTheScreen();
-      expect(screen.getByText('26.6 °C')).toBeOnTheScreen();
-      expect(screen.getByText('−0.9 °C vs 1991–2020')).toBeOnTheScreen();
-      expect(screen.getByText('0.0 °C vs 1991–2020')).toBeOnTheScreen();
-    });
-
-    it('labels the chart with its unit, explains the gap, and names the source and grid', async () => {
-      await compareAhmedabadWithMumbai();
-
-      expect(screen.getByText('Yearly average (°C)')).toBeOnTheScreen();
       expect(
-        screen.getByText(
-          'A gap means that year has no complete value yet; the current year is still in progress.'
-        )
+        screen.getByText('2022–2024 compared with 1951–1980, in °C')
       ).toBeOnTheScreen();
       expect(
-        screen.getByText(
-          'Source: NASA POWER · Reanalysis · data Jan 2023 – Oct 2026'
-        )
+        screen.getByText(/^Line = each place's own 1951–1980 average\./)
       ).toBeOnTheScreen();
       expect(
-        screen.getByText(
-          'Each value is an average over a 0.5° latitude × 0.625° longitude grid cell.'
-        )
+        screen.getByText('Source: NASA GISS · Observed')
       ).toBeOnTheScreen();
     });
 
@@ -246,50 +275,45 @@ describe('CompareScreen', () => {
       expect(screen.queryByText('Good to know')).toBeNull();
     });
 
-    it('discloses what changes how to read it, such as one shared grid cell', async () => {
-      mockedCompare.mockResolvedValue(ahmedabadVsGujarat);
+    it('discloses what changes how to read it, such as a state', async () => {
       renderCompare(ahmedabad);
       await choose('Choose the second place', 'Gujarat', 'State · IN');
 
       expect(await screen.findByText('Good to know')).toBeOnTheScreen();
-      ahmedabadVsGujarat.differences.forEach(difference => {
-        expect(screen.getByText(`• ${difference}`)).toBeOnTheScreen();
-      });
+      expect(
+        screen.getByText(
+          '• Gujarat is shown by one representative point, not an average over the whole state.'
+        )
+      ).toBeOnTheScreen();
     });
 
-    it('asks again for another variable', async () => {
+    it('switches to another variable without asking again', async () => {
+      await compareAhmedabadWithMumbai();
+
+      fireEvent.press(screen.getByRole('button', { name: 'Humidity' }));
+
+      expect(screen.getAllByText('vs 1991–2020')).toHaveLength(2);
+      expect(mockedHistory).toHaveBeenCalledTimes(2);
+    });
+
+    it('credits the rain data', async () => {
       await compareAhmedabadWithMumbai();
 
       fireEvent.press(screen.getByRole('button', { name: 'Rain' }));
 
-      await waitFor(() =>
-        expect(mockedCompare).toHaveBeenLastCalledWith(
-          {
-            locationIds: [1, 2],
-            variable: 'precipitation',
-            from: currentYear - 9,
-            to: currentYear,
-          },
-          expect.anything()
-        )
-      );
+      expect(
+        screen.getByRole('link', { name: 'ODbL licence' })
+      ).toBeOnTheScreen();
     });
 
     it('asks again for another period', async () => {
       await compareAhmedabadWithMumbai();
 
       fireEvent.press(screen.getByRole('button', { name: '5Y' }));
-      await waitFor(() =>
-        expect(mockedCompare).toHaveBeenLastCalledWith(
-          expect.objectContaining({ from: currentYear - 4, to: currentYear }),
-          expect.anything()
-        )
-      );
 
-      fireEvent.press(screen.getByRole('button', { name: 'All' }));
       await waitFor(() =>
-        expect(mockedCompare).toHaveBeenLastCalledWith(
-          expect.objectContaining({ from: 1981, to: currentYear }),
+        expect(mockedHistory).toHaveBeenLastCalledWith(
+          { locationId: 2, from: currentYear - 5, to: currentYear - 1 },
           expect.anything()
         )
       );
@@ -297,16 +321,16 @@ describe('CompareScreen', () => {
 
     it('keeps the last answer on screen, marked as updating, while a new one loads', async () => {
       await compareAhmedabadWithMumbai();
-      mockedCompare.mockReturnValue(new Promise(() => {}));
+      mockedHistory.mockReturnValue(new Promise(() => {}));
 
-      fireEvent.press(screen.getByRole('button', { name: 'Humidity' }));
+      fireEvent.press(screen.getByRole('button', { name: '5Y' }));
 
       expect(await screen.findByText('Updating…')).toBeOnTheScreen();
-      expect(screen.getByText(ahmedabadVsMumbai.takeaway)).toBeOnTheScreen();
+      expect(screen.getByText(TAKEAWAY)).toBeOnTheScreen();
     });
 
     it('shows a loading state before the first answer', async () => {
-      mockedCompare.mockReturnValue(new Promise(() => {}));
+      mockedHistory.mockReturnValue(new Promise(() => {}));
       renderCompare(ahmedabad);
 
       await choose(
@@ -320,91 +344,46 @@ describe('CompareScreen', () => {
   });
 
   describe('when the comparison cannot be made', () => {
-    it('lists the reasons the server gave, and does not offer a retry', async () => {
-      mockedCompare.mockRejectedValue(
-        new ApiError(
-          'client',
-          'These places cannot be compared fairly',
-          422,
-          'INCOMPATIBLE_DATASETS',
-          [
-            {
-              field: 'locationIds',
-              message:
-                'There is no humidity data for Ahmedabad from 2017 to 2026.',
-            },
-            {
-              field: 'locationIds',
-              message: 'The units differ: % for Ahmedabad and mm for Mumbai.',
-            },
-          ]
-        )
-      );
+    async function pickMumbai() {
       renderCompare(ahmedabad);
       await choose(
         'Choose the second place',
         'Mumbai',
         'City · Maharashtra · IN'
       );
+    }
+
+    it('names the place that has nothing to compare, and why', async () => {
+      mockedHistory.mockImplementation(async ({ locationId }) =>
+        locationId === 2
+          ? withoutHistory(historyOf(mumbai), 'temperature')
+          : ahmedabadHistory
+      );
+      await pickMumbai();
 
       expect(
-        await screen.findByText("These places can't be compared fairly")
+        await screen.findByText('Nothing to compare here')
       ).toBeOnTheScreen();
       expect(
         screen.getByText(
-          '• There is no humidity data for Ahmedabad from 2017 to 2026.'
+          'Mumbai: There are not enough complete years in 1951–1980 here to compare against.'
         )
       ).toBeOnTheScreen();
-      expect(
-        screen.getByText(
-          '• The units differ: % for Ahmedabad and mm for Mumbai.'
-        )
-      ).toBeOnTheScreen();
-      expect(
-        screen.getByText('Try a different place or variable.')
-      ).toBeOnTheScreen();
-      expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
       expect(screen.queryByText('Key takeaway')).toBeNull();
     });
 
-    it('falls back to the message when a 422 has no reasons', async () => {
-      mockedCompare.mockRejectedValue(
-        new ApiError(
-          'client',
-          'These places cannot be compared fairly',
-          422,
-          'INCOMPATIBLE_DATASETS'
-        )
+    it('shows an error with a retry that asks again', async () => {
+      mockedHistory.mockRejectedValueOnce(
+        new ApiError('network', 'Check your connection and try again.')
       );
-      renderCompare(ahmedabad);
-      await choose(
-        'Choose the second place',
-        'Mumbai',
-        'City · Maharashtra · IN'
-      );
+      await pickMumbai();
 
       expect(
-        await screen.findByText('• These places cannot be compared fairly')
-      ).toBeOnTheScreen();
-    });
-
-    it('shows other errors with a retry that asks again', async () => {
-      mockedCompare.mockRejectedValueOnce(
-        new ApiError('server_waking', 'The server is waking up.')
-      );
-      renderCompare(ahmedabad);
-      await choose(
-        'Choose the second place',
-        'Mumbai',
-        'City · Maharashtra · IN'
-      );
-
-      expect(
-        await screen.findByText('The server is waking up.')
+        await screen.findByText('Check your connection and try again.')
       ).toBeOnTheScreen();
       fireEvent.press(screen.getByRole('button', { name: 'Retry' }));
 
-      expect(await screen.findByText('Key takeaway')).toBeOnTheScreen();
+      expect(await screen.findByText(TAKEAWAY)).toBeOnTheScreen();
     });
   });
 });

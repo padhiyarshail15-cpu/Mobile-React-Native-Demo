@@ -3,7 +3,6 @@ import { StatusBar } from 'react-native';
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 
 import { ApiError } from '../src/api/errorMapper';
-import { getGlobalWarming } from '../src/features/globalWarming/globalWarmingService';
 import { useSelectedLocationStore } from '../src/features/locations/selectedLocationStore';
 import type { Location } from '../src/features/locations/types';
 import { getClimateWarming } from '../src/features/warming/warmingService';
@@ -11,10 +10,6 @@ import HomeScreen, {
   shortPlace,
   type HomeScreenProps,
 } from '../src/screens/HomeScreen';
-import {
-  unavailableWorldWarming,
-  worldWarming,
-} from '../src/test-utils/globalWarmingFixtures';
 import { renderWithProviders } from '../src/test-utils/renderWithProviders';
 import {
   bengaluruWarming,
@@ -31,19 +26,9 @@ jest.mock('../src/features/warming/warmingService', () => ({
   getClimateWarming: jest.fn(),
 }));
 
-jest.mock('../src/features/globalWarming/globalWarmingService', () => ({
-  getGlobalWarming: jest.fn(),
-}));
-
 const mockedWarming = getClimateWarming as jest.MockedFunction<
   typeof getClimateWarming
 >;
-const mockedGlobal = getGlobalWarming as jest.MockedFunction<
-  typeof getGlobalWarming
->;
-
-const WORLD_LABEL =
-  'The whole world in 2025: +1.38 °C compared with 1850–1900. Average 2016–2025: +1.20 °C. Paris Agreement limits: 1.5 °C and 2 °C, measured as long-term averages.';
 
 const bengaluru: Location = {
   id: 4,
@@ -80,8 +65,6 @@ describe('HomeScreen', () => {
   beforeEach(() => {
     mockedWarming.mockReset();
     mockedWarming.mockResolvedValue(bengaluruWarming);
-    mockedGlobal.mockReset();
-    mockedGlobal.mockResolvedValue(worldWarming);
     useSelectedLocationStore.setState({ selected: bengaluru });
   });
 
@@ -110,7 +93,6 @@ describe('HomeScreen', () => {
         )
       ).toBeOnTheScreen();
       expect(mockedWarming).not.toHaveBeenCalled();
-      await screen.findByLabelText(WORLD_LABEL);
     });
 
     it('opens Explore from the card', async () => {
@@ -121,7 +103,6 @@ describe('HomeScreen', () => {
       );
 
       expect(navigate).toHaveBeenCalledWith('Explore');
-      await screen.findByLabelText(WORLD_LABEL);
     });
 
     it('switches off the place shortcuts but keeps Ask Climate AI', async () => {
@@ -136,7 +117,6 @@ describe('HomeScreen', () => {
       }
       fireEvent.press(screen.getByRole('button', { name: 'Ask Climate AI' }));
       expect(navigate).toHaveBeenCalledWith('AskAi');
-      await screen.findByLabelText(WORLD_LABEL);
     });
   });
 
@@ -169,7 +149,6 @@ describe('HomeScreen', () => {
     renderHome();
 
     expect(screen.getByTestId('warming-loading')).toBeOnTheScreen();
-    await screen.findByLabelText(WORLD_LABEL);
   });
 
   it('shows both temperatures, the periods and the rise', async () => {
@@ -334,87 +313,6 @@ describe('HomeScreen', () => {
       );
 
       expect(navigate).toHaveBeenCalledWith('AskAi');
-    });
-  });
-
-  describe('the World card', () => {
-    it('shows the world against 1850-1900 even before a place is chosen', async () => {
-      useSelectedLocationStore.setState({ selected: null });
-      renderHome();
-
-      expect(await screen.findByLabelText(WORLD_LABEL)).toBeOnTheScreen();
-      expect(screen.getByText('+1.38 °C')).toBeOnTheScreen();
-      expect(screen.getByText('in 2025')).toBeOnTheScreen();
-      expect(screen.getByText('+1.20 °C')).toBeOnTheScreen();
-      expect(screen.getByText('10-year average (2016–2025)')).toBeOnTheScreen();
-      expect(
-        screen.getByText(
-          'The 2016–2025 average is 0.30 °C below 1.5 °C. Paris Agreement limits refer to long-term averages, not single years.'
-        )
-      ).toBeOnTheScreen();
-      expect(mockedGlobal).toHaveBeenCalledTimes(1);
-      expect(mockedWarming).not.toHaveBeenCalled();
-    });
-
-    it('shows a loading state, then the numbers', async () => {
-      renderHome();
-
-      expect(screen.getByTestId('world-loading')).toBeOnTheScreen();
-      expect(await screen.findByLabelText(WORLD_LABEL)).toBeOnTheScreen();
-    });
-
-    it('explains when the global record is not loaded', async () => {
-      mockedGlobal.mockResolvedValue(unavailableWorldWarming);
-      renderHome();
-
-      expect(
-        await screen.findByText(
-          'The global temperature record is not loaded yet.'
-        )
-      ).toBeOnTheScreen();
-      await screen.findByLabelText(/an increase of 0.9 °C/);
-    });
-
-    it('shows the error and retries only the world numbers', async () => {
-      mockedGlobal.mockRejectedValueOnce(
-        new ApiError('network', 'Check your connection and try again.')
-      );
-      renderHome();
-
-      fireEvent.press(
-        await screen.findByRole('button', { name: 'Retry the world numbers' })
-      );
-
-      expect(await screen.findByLabelText(WORLD_LABEL)).toBeOnTheScreen();
-      expect(mockedGlobal).toHaveBeenCalledTimes(2);
-      expect(mockedWarming).toHaveBeenCalledTimes(1);
-    });
-
-    it('opens how the world numbers are made', async () => {
-      renderHome();
-      await screen.findByLabelText(/an increase of 0.9 °C/);
-
-      fireEvent.press(
-        await screen.findByRole('button', { name: 'About the world numbers' })
-      );
-
-      expect(
-        screen.getByText(/one year above 1.5 °C does not mean the limit/)
-      ).toBeOnTheScreen();
-      expect(
-        screen.getByText(/the comparison with 1850–1900 is an estimate/)
-      ).toBeOnTheScreen();
-      expect(
-        screen.getByText('https://data.giss.nasa.gov/gistemp/faq/')
-      ).toBeOnTheScreen();
-      expect(screen.getByText('NASA GISS/GISTEMP')).toBeOnTheScreen();
-
-      fireEvent.press(screen.getByRole('button', { name: 'Close' }));
-      await waitFor(() =>
-        expect(
-          screen.queryByText(/one year above 1.5 °C does not mean the limit/)
-        ).toBeNull()
-      );
     });
   });
 

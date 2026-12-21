@@ -59,7 +59,7 @@ const months = (extra = 0): MonthValue[] => {
   return list;
 };
 
-function setup() {
+function setup(now?: () => Date) {
   const repository: jest.Mocked<ClimateAnalysisRepository> = {
     findLocation: jest.fn().mockResolvedValue(ahmedabad),
     listDatasets: jest.fn().mockResolvedValue(datasets),
@@ -87,6 +87,7 @@ function setup() {
     markerPlaces: jest.fn().mockResolvedValue([]),
     gistempObservations: jest.fn(),
     globalAnomalies: jest.fn(),
+    cruObservations: jest.fn(),
   };
   const app = createApp({
     corsOrigins: [],
@@ -97,7 +98,7 @@ function setup() {
       nearest: jest.fn(),
       getById: jest.fn(),
     },
-    climate: createClimateAnalysisService(repository),
+    climate: createClimateAnalysisService(repository, now),
   });
   return { app, repository };
 }
@@ -442,6 +443,7 @@ describe('POST /api/v1/climate/compare', () => {
       markerPlaces: jest.fn().mockResolvedValue([]),
       gistempObservations: jest.fn(),
       globalAnomalies: jest.fn(),
+      cruObservations: jest.fn(),
     };
     const app = createApp({
       corsOrigins: [],
@@ -626,6 +628,7 @@ describe('GET /api/v1/climate/map-markers', () => {
       markerPlaces: jest.fn().mockImplementation(async () => places()),
       gistempObservations: jest.fn(),
       globalAnomalies: jest.fn(),
+      cruObservations: jest.fn(),
     };
     const app = createApp({
       corsOrigins: [],
@@ -703,7 +706,8 @@ describe('GET /api/v1/climate/warming', () => {
   }
 
   function withGistemp(grid250: MonthValue[] = anomalies) {
-    const ctx = setup();
+    // The recent years follow the clock, so it is fixed here.
+    const ctx = setup(() => new Date('2026-12-01T00:00:00Z'));
     ctx.repository.gistempObservations.mockResolvedValue({
       datasets: GISTEMP_DATASETS.map((d, i) => ({
         id: 50 + i,
@@ -733,8 +737,8 @@ describe('GET /api/v1/climate/warming', () => {
     expect(repository.monthlyObservationsForVariable).toHaveBeenCalledWith(
       1,
       'temperature',
-      2011,
-      expect.any(Number)
+      2016,
+      2025
     );
     expect(res.body.meta).toEqual({});
     expect(res.body.data).toMatchObject({
@@ -743,12 +747,12 @@ describe('GET /api/v1/climate/warming', () => {
       unit: '°C',
       grid: '250km',
       change: 0.9,
-      // 14 years at 20 °C and 2025 at 21 °C.
-      recent: { label: '2011–2025', years: 15, value: 20.066667 },
+      // 9 years at 20 °C and 2025 at 21 °C.
+      recent: { label: '2016–2025', years: 10, value: 20.1 },
       baseline: {
         label: '1951–1980',
         years: 30,
-        value: 19.166667,
+        value: 19.2,
         estimated: true,
       },
     });

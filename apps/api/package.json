@@ -11,6 +11,7 @@
     "seed": "tsx --env-file-if-exists=.env src/database/seed.ts",
     "ingest": "tsx --env-file-if-exists=.env src/database/ingest.ts",
     "ingest:gistemp": "tsx --env-file-if-exists=.env src/database/ingestGistemp.ts",
+    "ingest:cru": "tsx --env-file-if-exists=.env src/database/ingestCru.ts",
     "clean": "rm -rf dist coverage .turbo",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
