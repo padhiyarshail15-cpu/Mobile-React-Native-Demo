@@ -1,10 +1,9 @@
 import { Image, StyleSheet, View } from 'react-native';
 
 import { colors } from '@repo/ui';
+import { GradientWash } from '~/components/GradientWash/GradientWash';
 
 import hero from '../../../../assets/images/home-hero.jpg';
-
-import { GradientWash } from './GradientWash';
 
 // The photo behind the whole Home screen: dark green at the top (white text sits there), a warm
 // sunset glow, and a light fade at the bottom where the white action cards are.

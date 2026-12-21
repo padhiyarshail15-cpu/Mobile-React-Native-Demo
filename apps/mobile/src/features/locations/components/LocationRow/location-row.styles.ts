@@ -1,17 +1,35 @@
 import { StyleSheet } from 'react-native';
 
-import { colors, spacing } from '@repo/ui';
+import { colors, fonts, radius, spacing } from '@repo/ui';
 
 export function useStyles() {
   return StyleSheet.create({
     row: {
-      gap: spacing.xs,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.md,
+      paddingVertical: spacing.md,
+      paddingHorizontal: spacing.md,
+      backgroundColor: colors.card,
+      borderColor: colors.border,
+      borderWidth: 1,
+      borderRadius: radius.md,
     },
     pressed: {
-      opacity: 0.8,
+      backgroundColor: colors.surface,
     },
-    note: {
-      color: colors.textMuted,
+    texts: {
+      flex: 1,
+      gap: spacing.xs / 2,
+    },
+    name: {
+      fontFamily: fonts.semibold,
+    },
+    plain: {
+      fontFamily: fonts.regular,
+    },
+    match: {
+      fontFamily: fonts.bold,
     },
   });
 }

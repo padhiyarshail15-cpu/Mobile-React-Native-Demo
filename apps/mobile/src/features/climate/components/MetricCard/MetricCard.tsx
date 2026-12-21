@@ -6,34 +6,44 @@ import { ChevronDown, ChevronUp } from 'lucide-react-native';
 
 import { Card, Icon, Text } from '@repo/ui';
 
-import { formatAnomaly, formatMetric } from '../format';
-import { UNIT_NOTES, VALUE_KIND, metricInsight } from '../metricDetails';
-import { FIRST_YEAR } from '../periodRange';
-import { VARIABLE_META, unavailableMessage } from '../present';
-import { useTimeseriesQuery } from '../queries';
-import type { VariableIndicator } from '../types';
+import { formatAnomaly } from '../../format';
+import type { HistoryRange } from '../../historyPeriod';
+import {
+  anomalyColor,
+  baselineLabel,
+  historyUnavailableMessage,
+} from '../../historyPresent';
+import { UNIT_NOTES, metricInsight } from '../../metricDetails';
+import type { AmountRow } from '../../metricDetails';
+import { VARIABLE_META, dataTypeLabel } from '../../present';
+import type { HistoryVariableResult } from '../../types';
+import { DetailRow } from '../DetailRow';
+import { HistoryFigures } from '../HistoryFigures/HistoryFigures';
 
-import { DetailRow } from './DetailRow';
-import { useStyles } from './MetricCard.styles';
+import { useStyles } from './metric-card.styles';
 
 type MetricCardProps = {
-  locationId: number;
-  variable: VariableIndicator;
+  result: HistoryVariableResult;
+  range: HistoryRange;
+  // The average amounts in the baseline and in the chosen years.
+  amounts: AmountRow[];
   initiallyExpanded?: boolean;
 };
 
-// One variable. Collapsed it is just a title; opened it shows the last complete year, the
-// lowest and highest year on record, a plain sentence, and what the unit means.
+// One variable. Closed, it shows the change and what it is compared with. Opened, it explains the
+// change in a sentence and adds the figures, the chart, the real amounts and the source.
 export function MetricCard({
-  locationId,
-  variable,
+  result,
+  range,
+  amounts,
   initiallyExpanded = false,
 }: MetricCardProps) {
   const styles = useStyles();
   const [expanded, setExpanded] = useState(initiallyExpanded);
-  const { label, color } = VARIABLE_META[variable.variable];
+  const { label, color, anomalyDecimals } = VARIABLE_META[result.variable];
+  const { summary, provenance, unit } = result;
 
-  if (!variable.available) {
+  if (!result.available || !summary) {
     return (
       <Card style={styles.card}>
         <View style={styles.header}>
@@ -43,129 +53,78 @@ export function MetricCard({
           </Text>
         </View>
         <Text variant="caption" muted>
-          {unavailableMessage(variable)}
+          {result.available
+            ? 'No complete years in this range yet.'
+            : historyUnavailableMessage(result)}
         </Text>
       </Card>
     );
   }
 
+  const change = formatAnomaly(summary.meanAnomaly, anomalyDecimals, unit);
+  const against = `vs ${baselineLabel(result)}`;
+
   return (
     <Card style={styles.card}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={label}
+        accessibilityLabel={`${label}, ${change} ${against}`}
         accessibilityState={{ expanded }}
         onPress={() => setExpanded(open => !open)}
         style={styles.header}>
         <View style={[styles.dot, { backgroundColor: color }]} />
-        <Text variant="heading" style={styles.title}>
-          {label}
+        <View style={styles.title}>
+          <Text variant="heading">{label}</Text>
+          <Text variant="caption" muted>
+            {against}
+          </Text>
+        </View>
+        <Text
+          variant="title"
+          style={{ color: anomalyColor(result.variable, summary.meanAnomaly) }}>
+          {change}
         </Text>
         <Icon icon={expanded ? ChevronUp : ChevronDown} />
       </Pressable>
       {expanded ? (
-        <MetricBody locationId={locationId} variable={variable} />
+        <View style={styles.body}>
+          <Text variant="body">{metricInsight(result)}</Text>
+          <View style={styles.divider} />
+          <HistoryFigures result={result} summary={summary} range={range} />
+          {amounts.length > 0 ? (
+            <View style={styles.amounts}>
+              {amounts.map(row => (
+                <DetailRow key={row.label} {...row} />
+              ))}
+            </View>
+          ) : null}
+          <Text variant="caption" muted>
+            {UNIT_NOTES[result.variable]}
+          </Text>
+          {provenance ? (
+            <View style={styles.source}>
+              <Text variant="caption" muted>
+                {`Source: ${provenance.sourceName} · ${dataTypeLabel(
+                  provenance.dataType
+                )} · ${provenance.spatialResolution}`}
+              </Text>
+              {provenance.limitations.length > 0 ? (
+                <Text variant="caption" muted>
+                  Limitations
+                </Text>
+              ) : null}
+              {provenance.limitations.map(limitation => (
+                <Text key={limitation} variant="caption" muted>
+                  {`• ${limitation}`}
+                </Text>
+              ))}
+              <Text variant="caption" muted>
+                {provenance.attribution}
+              </Text>
+            </View>
+          ) : null}
+        </View>
       ) : null}
     </Card>
-  );
-}
-
-type MetricBodyProps = {
-  locationId: number;
-  variable: VariableIndicator;
-};
-
-function MetricBody({ locationId, variable }: MetricBodyProps) {
-  const styles = useStyles();
-  const { decimals, anomalyDecimals } = VARIABLE_META[variable.variable];
-  const { lastCompleteYear: year, baseline, unit } = variable;
-  const insight = metricInsight(variable);
-
-  return (
-    <View style={styles.body}>
-      {year ? (
-        <>
-          <Text variant="title">
-            {formatMetric(year.value, decimals, unit)}
-          </Text>
-          <Text variant="caption" muted>
-            {`${VALUE_KIND[variable.variable]} · ${year.year}`}
-          </Text>
-          {baseline ? (
-            <DetailRow
-              label={`vs ${baseline.period}`}
-              value={formatAnomaly(year.anomaly, anomalyDecimals, unit)}
-            />
-          ) : null}
-        </>
-      ) : (
-        <Text variant="caption" muted>
-          No complete year yet.
-        </Text>
-      )}
-      <YearlyRange locationId={locationId} variable={variable} />
-      {insight ? <Text variant="caption">{insight}</Text> : null}
-      <Text variant="caption" muted>
-        {UNIT_NOTES[variable.variable]}
-      </Text>
-    </View>
-  );
-}
-
-// Only mounted when the card is open, so a closed card asks the API for nothing. It uses the
-// same request as History's "All", so that chart's answer is reused when it is already loaded.
-function YearlyRange({ locationId, variable }: MetricBodyProps) {
-  const { decimals } = VARIABLE_META[variable.variable];
-  const query = useTimeseriesQuery({
-    locationId,
-    variable: variable.variable,
-    granularity: 'year',
-    from: FIRST_YEAR,
-    to: new Date().getUTCFullYear(),
-  });
-
-  if (query.isError) {
-    return (
-      <Text variant="caption" muted>
-        The yearly range could not be loaded.
-      </Text>
-    );
-  }
-  if (!query.data) {
-    return (
-      <Text variant="caption" muted>
-        Loading yearly range…
-      </Text>
-    );
-  }
-
-  const { stats, unit } = query.data;
-  if (!stats) {
-    return (
-      <Text variant="caption" muted>
-        No complete years to compare yet.
-      </Text>
-    );
-  }
-
-  return (
-    <>
-      <DetailRow
-        label="Min (year)"
-        value={`${formatMetric(stats.min.value, decimals, unit)} · ${
-          stats.min.period
-        }`}
-      />
-      <DetailRow
-        label="Max (year)"
-        value={`${formatMetric(stats.max.value, decimals, unit)} · ${
-          stats.max.period
-        }`}
-      />
-      <DetailRow
-        label="Range"
-        value={formatMetric(stats.range, decimals, unit)}
-      />
-    </>
   );
 }

@@ -9,6 +9,7 @@ export function useStyles() {
       backgroundColor: colors.hero,
     },
     content: {
+      paddingTop: spacing.md,
       paddingBottom: spacing.xxl,
       gap: spacing.xl,
     },

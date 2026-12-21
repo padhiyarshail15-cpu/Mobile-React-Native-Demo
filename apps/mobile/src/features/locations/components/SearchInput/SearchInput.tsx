@@ -1,8 +1,10 @@
 import { Pressable, TextInput, View } from 'react-native';
 
-import { Text, colors } from '@repo/ui';
+import { CircleX, Search } from 'lucide-react-native';
 
-import { useStyles } from './SearchInput.styles';
+import { Icon, colors } from '@repo/ui';
+
+import { useStyles } from './search-input.styles';
 
 type SearchInputProps = {
   value: string;
@@ -13,6 +15,7 @@ export function SearchInput({ value, onChangeText }: SearchInputProps) {
   const styles = useStyles();
   return (
     <View style={styles.container}>
+      <Icon icon={Search} color={colors.primary} />
       <TextInput
         accessibilityLabel="Search locations"
         placeholder="Search a city, state or country"
@@ -30,11 +33,8 @@ export function SearchInput({ value, onChangeText }: SearchInputProps) {
           accessibilityRole="button"
           accessibilityLabel="Clear search"
           onPress={() => onChangeText('')}
-          hitSlop={8}
-          style={styles.clear}>
-          <Text variant="body" muted>
-            ✕
-          </Text>
+          hitSlop={12}>
+          <Icon icon={CircleX} color={colors.textMuted} />
         </Pressable>
       ) : null}
     </View>

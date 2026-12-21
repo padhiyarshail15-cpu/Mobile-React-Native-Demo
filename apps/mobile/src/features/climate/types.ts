@@ -169,3 +169,79 @@ export interface TimeseriesParams {
   from?: number;
   to?: number;
 }
+
+// /climate/history. Mirrors apps/api/src/modules/climate-analysis/history.types.ts. Temperature and
+// rain are compared with 1951–1980; humidity, wind and solar with 1991–2020.
+export type HistoryVariable = ClimateVariable;
+
+export type HistoryUnavailableReason = 'no_data' | 'baseline_incomplete';
+
+export interface HistorySource {
+  sourceName: string;
+  sourceUrl: string;
+  dataset: string;
+  dataType: string;
+  spatialResolution: string;
+  baseline: string;
+  periodStart: string | null;
+  periodEnd: string | null;
+  retrievedAt: string | null;
+  providerVersion: string | null;
+  limitations: string[];
+  licence: string;
+  attribution: string;
+}
+
+export interface HistoryPoint {
+  year: number;
+  // Null for temperature, which GISTEMP gives only as an anomaly.
+  value: number | null;
+  // Difference from the baseline. Null when the year is not complete.
+  anomaly: number | null;
+}
+
+export interface HistoryExtreme {
+  year: number;
+  anomaly: number;
+}
+
+export interface HistorySummary {
+  years: number;
+  meanAnomaly: number;
+  highest: HistoryExtreme;
+  lowest: HistoryExtreme;
+  latest: HistoryExtreme;
+}
+
+export interface HistoryTrend {
+  perDecade: number;
+  fromYear: number;
+  toYear: number;
+  years: number;
+  method: string;
+}
+
+export interface HistoryVariableResult {
+  variable: HistoryVariable;
+  available: boolean;
+  reason?: HistoryUnavailableReason;
+  unit: string;
+  baseline: { period: string; value: number | null; years: number } | null;
+  points: HistoryPoint[];
+  summary: HistorySummary | null;
+  trend: HistoryTrend | null;
+  provenance: HistorySource | null;
+}
+
+export interface ClimateHistory {
+  location: ClimateLocation;
+  baseline: { period: string; startYear: number; endYear: number };
+  range: { from: number; to: number };
+  variables: Record<HistoryVariable, HistoryVariableResult>;
+}
+
+export interface HistoryParams {
+  locationId: number;
+  from: number;
+  to: number;
+}

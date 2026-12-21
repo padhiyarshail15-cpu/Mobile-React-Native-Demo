@@ -4,13 +4,13 @@ import { Text } from '@repo/ui';
 import { describeLocation } from '~/features/locations/format';
 import type { Location } from '~/features/locations/types';
 
-import { useStyles } from './PlaceSlot.styles';
+import { useStyles } from './place-slot.styles';
 
 type PlaceSlotProps = {
   // "First place" / "Second place": what the slot is called for screen readers and in the picker.
   label: string;
   place: Location | null;
-  // The colour of this place's line on the chart, shown as a dot so the slot doubles as a legend.
+  // The colour of this place's bars on the chart, shown as a dot so the slot doubles as a legend.
   color: string;
   onPress: () => void;
 };

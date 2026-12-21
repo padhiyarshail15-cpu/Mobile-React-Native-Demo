@@ -8,7 +8,7 @@ export function useStyles() {
       flex: 1,
       gap: spacing.xs,
       padding: spacing.md,
-      borderRadius: radius.md,
+      borderRadius: radius.lg,
       borderWidth: 1,
       borderColor: colors.border,
       backgroundColor: colors.card,

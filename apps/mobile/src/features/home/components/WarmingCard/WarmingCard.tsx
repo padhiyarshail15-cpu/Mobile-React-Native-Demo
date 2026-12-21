@@ -1,4 +1,4 @@
-import { ActivityIndicator, Image, Pressable, View } from 'react-native';
+import { Animated, Image, Pressable, View } from 'react-native';
 
 import {
   ArrowDown,
@@ -9,14 +9,18 @@ import {
   Minus,
 } from 'lucide-react-native';
 
-import { Button, Icon, Text, colors } from '@repo/ui';
+import { Button, Icon, Text, colors, spacing } from '@repo/ui';
+import { GradientWash } from '~/components/GradientWash/GradientWash';
 import type { WarmingBand, WarmingDisplay } from '~/features/warming/present';
+import { useEntrance } from '~/hooks/useEntrance';
 
-import { GradientNumber } from './GradientNumber';
-import { GradientWash } from './GradientWash';
-import { homeHeroImage } from './HomeBackground';
-import { WarmingArrow } from './WarmingArrow';
-import { useStyles } from './WarmingCard.styles';
+import { GradientNumber } from '../GradientNumber';
+import { homeHeroImage } from '../HomeBackground';
+import { WarmingArrow } from '../WarmingArrow';
+
+import { useProgressFraction } from './useProgressFraction';
+import { usePulse } from './usePulse';
+import { useStyles } from './warming-card.styles';
 
 export type WarmingCardState =
   | { kind: 'no-location' }
@@ -40,6 +44,11 @@ export const BAND_COLORS: Record<WarmingBand, string> = {
 };
 
 const DIRECTION_ICONS = { up: ArrowUp, down: ArrowDown, flat: Minus };
+
+const ENTRANCE_MS = 1200;
+// The part of the entrance in which the recent temperature counts up from the earlier one.
+const COUNT_START = 0.3;
+const COUNT_END = 0.8;
 
 // The Home headline: how much warmer this place is than in 1951-1980.
 export function WarmingCard({
@@ -108,15 +117,21 @@ export function WarmingCard({
         <Text style={styles.titleNote}>(since 1951–1980)</Text>
       </Text>
 
-      <CardBody state={state} onChangeLocation={onChangeLocation} />
+      <CardBody
+        place={place}
+        state={state}
+        onChangeLocation={onChangeLocation}
+      />
     </View>
   );
 }
 
 function CardBody({
+  place,
   state,
   onChangeLocation,
 }: {
+  place: string | null;
   state: WarmingCardState;
   onChangeLocation: () => void;
 }) {
@@ -137,12 +152,7 @@ function CardBody({
         </View>
       );
     case 'loading':
-      return (
-        <View style={styles.message} testID="warming-loading">
-          <ActivityIndicator color={colors.onDark} />
-          <Text style={styles.messageText}>Loading long-term records…</Text>
-        </View>
-      );
+      return <Placeholder />;
     case 'error':
       return (
         <View style={styles.message}>
@@ -162,13 +172,83 @@ function CardBody({
           <Text style={styles.messageText}>{state.message}</Text>
         </View>
       );
-    case 'ready':
-      return <Values display={state.display} />;
+    case 'ready': {
+      // The entrance plays again for another place or period, not for a refresh of the same one.
+      const motionKey = `${place}|${state.display.recentLabel}`;
+      return (
+        <Values key={motionKey} motionKey={motionKey} display={state.display} />
+      );
+    }
   }
 }
 
-function Values({ display }: { display: WarmingDisplay }) {
+// Blocks the size of the numbers, so the card does not jump when they arrive.
+function Placeholder() {
   const styles = useStyles();
+  const opacity = usePulse();
+
+  return (
+    <Animated.View
+      testID="warming-loading"
+      accessible
+      accessibilityLabel="Loading long-term records"
+      style={[styles.placeholder, { opacity }]}>
+      <View style={styles.placeholderValues}>
+        <View style={styles.placeholderSmall} />
+        <View style={styles.placeholderLarge} />
+      </View>
+      <View style={styles.divider} />
+      <View style={styles.placeholderBadge} />
+    </Animated.View>
+  );
+}
+
+// From 0 to 1 while the entrance is between start and end.
+function slice(progress: Animated.Value, start: number, end: number) {
+  return progress.interpolate({
+    inputRange: [start, end],
+    outputRange: [0, 1],
+    extrapolate: 'clamp',
+  });
+}
+
+type RecentValueProps = {
+  from: string;
+  to: string;
+  color: string;
+  progress: Animated.Value;
+};
+
+function RecentValue({ from, to, color, progress }: RecentValueProps) {
+  const fraction = useProgressFraction(progress, COUNT_START, COUNT_END);
+  // The earlier temperature is shown as "≈26.8".
+  const start = Number(from.replace('≈', ''));
+  const shown = start + (Number(to) - start) * fraction;
+
+  return (
+    <GradientNumber
+      value={to}
+      shownValue={shown.toFixed(1)}
+      unit="°C"
+      fontSize={48}
+      from={colors.warmingGlow}
+      to={color}
+    />
+  );
+}
+
+type ValuesProps = {
+  display: WarmingDisplay;
+  motionKey: string;
+};
+
+function Values({ display, motionKey }: ValuesProps) {
+  const styles = useStyles();
+  const progress = useEntrance(motionKey, {
+    duration: ENTRANCE_MS,
+    useNativeDriver: false,
+  });
+  const badgeIn = slice(progress, 0.75, 1);
   const bandColor = BAND_COLORS[display.band];
   const DirectionIcon = DIRECTION_ICONS[display.direction];
 
@@ -179,32 +259,49 @@ function Values({ display }: { display: WarmingDisplay }) {
           style={styles.values}
           accessible
           accessibilityLabel={display.accessibilityLabel}>
-          <View style={styles.baseline}>
+          <Animated.View
+            style={[styles.baseline, { opacity: slice(progress, 0, 0.25) }]}>
             <Text style={styles.baselineValue}>
               {display.baselineValue}
               <Text style={styles.baselineUnit}>°C</Text>
             </Text>
             <Text style={styles.period}>{display.baselineLabel}</Text>
-          </View>
-          <WarmingArrow
-            color={bandColor}
-            glow={
-              display.direction === 'down'
-                ? colors.warmingCooling
-                : colors.warmingGlow
-            }
-            direction={display.direction}
-          />
-          <View style={styles.recent}>
-            <GradientNumber
-              value={display.recentValue}
-              unit="°C"
-              fontSize={48}
-              from={colors.warmingGlow}
-              to={bandColor}
+          </Animated.View>
+          <Animated.View
+            style={{
+              opacity: slice(progress, 0.15, 0.45),
+              transform: [
+                {
+                  translateX: slice(progress, 0.15, 0.45).interpolate({
+                    inputRange: [0, 1],
+                    outputRange: [-spacing.md, 0],
+                  }),
+                },
+              ],
+            }}>
+            <WarmingArrow
+              color={bandColor}
+              glow={
+                display.direction === 'down'
+                  ? colors.warmingCooling
+                  : colors.warmingGlow
+              }
+              direction={display.direction}
+            />
+          </Animated.View>
+          <Animated.View
+            style={[
+              styles.recent,
+              { opacity: slice(progress, COUNT_START, COUNT_START + 0.1) },
+            ]}>
+            <RecentValue
+              from={display.baselineValue}
+              to={display.recentValue}
+              color={bandColor}
+              progress={progress}
             />
             <Text style={styles.period}>{display.recentLabel}</Text>
-          </View>
+          </Animated.View>
         </View>
       ) : (
         <Text
@@ -216,8 +313,21 @@ function Values({ display }: { display: WarmingDisplay }) {
 
       <View style={styles.divider} />
 
-      <View
-        style={styles.badge}
+      <Animated.View
+        style={[
+          styles.badge,
+          {
+            opacity: badgeIn,
+            transform: [
+              {
+                translateY: badgeIn.interpolate({
+                  inputRange: [0, 1],
+                  outputRange: [spacing.md, 0],
+                }),
+              },
+            ],
+          },
+        ]}
         accessible
         accessibilityLabel={`${display.change}. ${display.caption}`}>
         <Icon icon={DirectionIcon} size={26} color={bandColor} />
@@ -231,7 +341,7 @@ function Values({ display }: { display: WarmingDisplay }) {
           minimumFontScale={0.8}>
           {display.caption}
         </Text>
-      </View>
+      </Animated.View>
     </>
   );
 }

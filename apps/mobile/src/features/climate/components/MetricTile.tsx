@@ -12,6 +12,8 @@ type MetricTileProps = {
   caption?: string;
   // A second line, e.g. the anomaly against the baseline.
   detail?: string;
+  // Colours the value, e.g. warm or cool for a change.
+  valueColor?: string;
 };
 
 export function MetricTile({
@@ -20,6 +22,7 @@ export function MetricTile({
   color,
   caption,
   detail,
+  valueColor,
 }: MetricTileProps) {
   const styles = useStyles();
   return (
@@ -28,7 +31,11 @@ export function MetricTile({
       <Text variant="caption" muted>
         {label}
       </Text>
-      <Text variant="heading">{value}</Text>
+      <Text
+        variant="heading"
+        style={valueColor ? { color: valueColor } : undefined}>
+        {value}
+      </Text>
       {caption ? (
         <Text variant="caption" muted>
           {caption}

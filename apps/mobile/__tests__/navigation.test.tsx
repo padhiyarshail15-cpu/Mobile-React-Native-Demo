@@ -100,7 +100,7 @@ describe('RootNavigator', () => {
     );
 
     expect(
-      await screen.findByRole('button', { name: 'Metrics' })
+      await screen.findByRole('button', { name: 'History' })
     ).toBeOnTheScreen();
     expect(getClimateIndicators).toHaveBeenCalledWith(1, expect.anything());
   });

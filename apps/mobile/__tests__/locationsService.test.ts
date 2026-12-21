@@ -32,7 +32,7 @@ describe('locationsService', () => {
 
     expect(result).toEqual([ahmedabad]);
     expect(mockedApiGet).toHaveBeenCalledWith('/locations/search', {
-      params: { q: 'ahm', type: 'city' },
+      params: { q: 'ahm', type: 'city', limit: 50 },
       signal,
     });
   });

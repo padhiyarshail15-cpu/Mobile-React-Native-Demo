@@ -6,25 +6,25 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Chip, ErrorState, LoadingState, Text } from '@repo/ui';
-import { ApiError } from '~/api/errorMapper';
+import { HistoryPeriodControls } from '~/features/climate/components/HistoryPeriodControls/HistoryPeriodControls';
+import {
+  DEFAULT_HISTORY_PERIOD,
+  resolveHistoryRange,
+} from '~/features/climate/historyPeriod';
+import type { HistoryRange } from '~/features/climate/historyPeriod';
+import { amountRows } from '~/features/climate/metricDetails';
 import { VARIABLE_META } from '~/features/climate/present';
-import {
-  COMPARE_CHIPS,
-  DEFAULT_COMPARE_CHIP,
-  compareRange,
-} from '~/features/comparison/comparePeriod';
-import { ComparisonResult } from '~/features/comparison/components/ComparisonResult';
-import { IncompatibleNotice } from '~/features/comparison/components/IncompatibleNotice';
+import { useClimateHistoryQuery } from '~/features/climate/queries';
+import { CLIMATE_VARIABLES } from '~/features/climate/types';
+import type { ClimateHistory, ClimateVariable } from '~/features/climate/types';
+import { ComparisonResult } from '~/features/comparison/components/ComparisonResult/ComparisonResult';
 import { PlacePickerSheet } from '~/features/comparison/components/PlacePickerSheet';
-import { PlaceSlot } from '~/features/comparison/components/PlaceSlot';
+import { PlaceSlot } from '~/features/comparison/components/PlaceSlot/PlaceSlot';
 import { PLACE_COLORS } from '~/features/comparison/present';
-import { useCompareQuery } from '~/features/comparison/queries';
-import {
-  COMPARE_VARIABLES,
-  type CompareParams,
-  type CompareVariable,
-} from '~/features/comparison/types';
 import type { Location } from '~/features/locations/types';
+import { useWarmingQuery } from '~/features/warming/queries';
+import { temperatureRows } from '~/features/warming/temperatureRows';
+import type { ClimateWarming } from '~/features/warming/types';
 import type { RootStackParamList } from '~/navigation/types';
 
 import { useStyles } from './CompareScreen.styles';
@@ -42,17 +42,11 @@ export default function CompareScreen({ route }: CompareScreenProps) {
     route.params?.first ?? null
   );
   const [second, setSecond] = useState<Location | null>(null);
-  const [variable, setVariable] = useState<CompareVariable>('temperature');
-  const [chip, setChip] = useState(DEFAULT_COMPARE_CHIP);
+  const [variable, setVariable] = useState<ClimateVariable>('temperature');
+  const [selection, setSelection] = useState(DEFAULT_HISTORY_PERIOD);
   const [picking, setPicking] = useState<Slot | null>(null);
 
-  const { from, to } = compareRange(chip, new Date().getUTCFullYear());
-  // Nothing is asked until both places are chosen.
-  const params: CompareParams | null =
-    first && second
-      ? { locationIds: [first.id, second.id], variable, from, to }
-      : null;
-  const query = useCompareQuery(params);
+  const period = resolveHistoryRange(selection, new Date().getUTCFullYear());
 
   const choose = (location: Location) => {
     if (picking === 'first') {
@@ -88,7 +82,7 @@ export default function CompareScreen({ route }: CompareScreenProps) {
           </View>
 
           <View style={styles.row} accessibilityRole="tablist">
-            {COMPARE_VARIABLES.map(name => (
+            {CLIMATE_VARIABLES.map(name => (
               <Chip
                 key={name}
                 label={VARIABLE_META[name].label}
@@ -97,42 +91,25 @@ export default function CompareScreen({ route }: CompareScreenProps) {
               />
             ))}
           </View>
-          <View style={styles.row}>
-            {COMPARE_CHIPS.map(option => (
-              <Chip
-                key={option}
-                label={option}
-                selected={chip === option}
-                onPress={() => setChip(option)}
-              />
-            ))}
-          </View>
+          <HistoryPeriodControls
+            selection={selection}
+            onChange={setSelection}
+            message={period.ok ? null : period.message}
+          />
 
-          {params === null ? (
+          {!first || !second ? (
             <Text variant="body" muted>
               {first
                 ? `Choose a second place to compare with ${first.name}.`
-                : 'Choose two places to compare their climate.'}
+                : 'Choose two places to compare how their climate has changed.'}
             </Text>
-          ) : null}
-
-          {params !== null && query.isPending ? (
-            <LoadingState message="Comparing…" />
-          ) : null}
-
-          {params !== null && query.isError ? (
-            <CompareError error={query.error} onRetry={query.refetch} />
-          ) : null}
-
-          {params !== null && query.data ? (
-            <>
-              {query.isPlaceholderData ? (
-                <Text variant="caption" muted>
-                  Updating…
-                </Text>
-              ) : null}
-              <ComparisonResult comparison={query.data} />
-            </>
+          ) : period.ok ? (
+            <Comparison
+              firstId={first.id}
+              secondId={second.id}
+              variable={variable}
+              range={period.range}
+            />
           ) : null}
         </View>
       </ScrollView>
@@ -153,26 +130,72 @@ export default function CompareScreen({ route }: CompareScreenProps) {
   );
 }
 
-type CompareErrorProps = {
-  error: Error;
-  onRetry: () => unknown;
+type ComparisonProps = {
+  firstId: number;
+  secondId: number;
+  variable: ClimateVariable;
+  range: HistoryRange;
 };
 
-// A 422 is the server saying these two cannot be compared fairly: list its reasons and do not
-// offer a retry, because asking again gives the same answer. Anything else may be temporary.
-function CompareError({ error, onRetry }: CompareErrorProps) {
-  if (error instanceof ApiError && error.status === 422) {
-    const reasons = error.details?.map(detail => detail.message) ?? [
-      error.message,
-    ];
-    return <IncompatibleNotice reasons={reasons} />;
+// Both places' histories, the same request Location details makes, so the numbers are the same.
+function Comparison({ firstId, secondId, variable, range }: ComparisonProps) {
+  const { from, to } = range;
+  const first = useClimateHistoryQuery({ locationId: firstId, from, to });
+  const second = useClimateHistoryQuery({ locationId: secondId, from, to });
+  const firstWarming = useWarmingQuery(firstId);
+  const secondWarming = useWarmingQuery(secondId);
+
+  const error = first.error ?? second.error;
+  if (error) {
+    return (
+      <ErrorState
+        message={error.message}
+        onRetry={() => {
+          for (const query of [first, second]) {
+            if (query.isError) {
+              query.refetch();
+            }
+          }
+        }}
+      />
+    );
   }
+  const a = first.data;
+  const b = second.data;
+  // While a new period loads, one place can be ahead of the other. Different years are never paired.
+  if (!a || !b || a.range.from !== b.range.from || a.range.to !== b.range.to) {
+    return <LoadingState message="Comparing…" />;
+  }
+
   return (
-    <ErrorState
-      message={error.message}
-      onRetry={() => {
-        onRetry();
-      }}
-    />
+    <>
+      {first.isPlaceholderData || second.isPlaceholderData ? (
+        <Text variant="caption" muted>
+          Updating…
+        </Text>
+      ) : null}
+      <ComparisonResult
+        first={{ location: a.location, result: a.variables[variable] }}
+        second={{ location: b.location, result: b.variables[variable] }}
+        amounts={[
+          placeAmounts(a, variable, firstWarming.data),
+          placeAmounts(b, variable, secondWarming.data),
+        ]}
+      />
+    </>
   );
+}
+
+function placeAmounts(
+  history: ClimateHistory,
+  variable: ClimateVariable,
+  warming: ClimateWarming | undefined
+) {
+  if (variable !== 'temperature') {
+    return amountRows(history.variables[variable]);
+  }
+  // Right after a place changes, the history can still be the previous place's.
+  return warming?.location.id === history.location.id
+    ? temperatureRows(warming)
+    : [];
 }

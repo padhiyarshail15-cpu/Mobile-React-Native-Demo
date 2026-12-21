@@ -146,13 +146,13 @@ describe('ExploreScreen', () => {
     });
   });
 
-  it('lists popular places with their type and state', async () => {
+  it('lists popular places with their state', async () => {
     renderWithProviders(<ExploreScreen />);
 
     expect(await screen.findByText('Ahmedabad')).toBeOnTheScreen();
     expect(screen.getByText('Mumbai')).toBeOnTheScreen();
-    expect(screen.getByText('City · Gujarat · IN')).toBeOnTheScreen();
-    expect(screen.getByText('Popular')).toBeOnTheScreen();
+    expect(screen.getByText('Gujarat')).toBeOnTheScreen();
+    expect(screen.getByText('Popular Locations')).toBeOnTheScreen();
     expect(mockedSearch).not.toHaveBeenCalled();
   });
 
@@ -179,7 +179,7 @@ describe('ExploreScreen', () => {
     typeSearch('guj');
 
     expect(await screen.findByText('Gujarat')).toBeOnTheScreen();
-    expect(screen.getByText('Results')).toBeOnTheScreen();
+    expect(screen.getByText('Results (2)')).toBeOnTheScreen();
     expect(screen.queryByText('Mumbai')).toBeNull();
     expect(mockedSearch).toHaveBeenCalledWith(
       { q: 'guj', type: undefined },
@@ -204,7 +204,7 @@ describe('ExploreScreen', () => {
       jest.advanceTimersByTime(1);
     });
 
-    await screen.findByText('Results');
+    await screen.findByText('Results (1)');
     expect(mockedSearch).toHaveBeenCalledTimes(1);
     expect(mockedSearch).toHaveBeenCalledWith(
       { q: 'ahme', type: undefined },
@@ -225,7 +225,7 @@ describe('ExploreScreen', () => {
       screen.getByText('Type at least 2 characters to search.')
     ).toBeOnTheScreen();
     expect(mockedSearch).not.toHaveBeenCalled();
-    expect(screen.getByText('Popular')).toBeOnTheScreen();
+    expect(screen.getByText('Popular Locations')).toBeOnTheScreen();
   });
 
   it('shows the no-results state', async () => {
@@ -260,31 +260,28 @@ describe('ExploreScreen', () => {
     renderWithProviders(<ExploreScreen />);
     await screen.findByText('Mumbai');
     typeSearch('ahm');
-    await screen.findByText('Results');
+    await screen.findByText('Results (1)');
 
     fireEvent.press(screen.getByRole('button', { name: 'Clear search' }));
     act(() => {
       jest.advanceTimersByTime(SEARCH_DEBOUNCE_MS);
     });
 
-    expect(await screen.findByText('Popular')).toBeOnTheScreen();
+    expect(await screen.findByText('Popular Locations')).toBeOnTheScreen();
     expect(await screen.findByText('Mumbai')).toBeOnTheScreen();
   });
 
-  it('filters by type from the sheet and closes it', async () => {
+  it('filters by type with one tap', async () => {
     mockedSearch.mockResolvedValue([gujarat]);
     renderWithProviders(<ExploreScreen />);
     await screen.findByText('Mumbai');
 
-    fireEvent.press(screen.getByRole('button', { name: 'Type: All' }));
-    expect(screen.getByText('Filter by type')).toBeOnTheScreen();
     fireEvent.press(screen.getByRole('button', { name: 'State' }));
 
-    expect(await screen.findByText('Results')).toBeOnTheScreen();
+    expect(await screen.findByText('Results (1)')).toBeOnTheScreen();
     expect(
-      screen.getByRole('button', { name: 'Type: State' })
+      screen.getByRole('button', { name: 'State', selected: true })
     ).toBeOnTheScreen();
-    expect(screen.queryByText('Filter by type')).toBeNull();
     expect(mockedSearch).toHaveBeenCalledWith(
       { q: undefined, type: 'state' },
       expect.anything()
@@ -294,7 +291,6 @@ describe('ExploreScreen', () => {
   it('combines a text query with the type filter', async () => {
     renderWithProviders(<ExploreScreen />);
     await screen.findByText('Mumbai');
-    fireEvent.press(screen.getByRole('button', { name: 'Type: All' }));
     fireEvent.press(screen.getByRole('button', { name: 'City' }));
 
     typeSearch('ahm');
@@ -320,7 +316,7 @@ describe('ExploreScreen', () => {
         'Representative point: state capital (Gandhinagar).'
       )
     ).toBeOnTheScreen();
-    expect(screen.getByText('State · IN')).toBeOnTheScreen();
+    expect(screen.getByText('State · India')).toBeOnTheScreen();
   });
 
   it('selects a tapped place, remembers it, and returns to Home', async () => {
@@ -356,7 +352,7 @@ describe('ExploreScreen', () => {
   it('selects a place again from the Recent list, moving it to the front', async () => {
     useRecentsStore.setState({ recents: [mumbai, ahmedabad] });
     renderWithProviders(<ExploreScreen />);
-    expect(await screen.findByText('Recent')).toBeOnTheScreen();
+    expect(await screen.findByText('Recent Locations')).toBeOnTheScreen();
 
     // The Recent row comes first; the same place also appears under Popular.
     fireEvent.press(
@@ -379,10 +375,10 @@ describe('ExploreScreen', () => {
     useRecentsStore.setState({ recents: [mumbai] });
     renderWithProviders(<ExploreScreen />);
 
-    expect(await screen.findByText('Recent')).toBeOnTheScreen();
+    expect(await screen.findByText('Recent Locations')).toBeOnTheScreen();
     fireEvent.press(screen.getByRole('button', { name: 'Clear' }));
 
-    expect(screen.queryByText('Recent')).toBeNull();
+    expect(screen.queryByText('Recent Locations')).toBeNull();
     expect(useRecentsStore.getState().recents).toEqual([]);
   });
 

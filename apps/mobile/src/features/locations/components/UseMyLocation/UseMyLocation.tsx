@@ -1,11 +1,13 @@
-import { View } from 'react-native';
+import { ActivityIndicator, Pressable, View } from 'react-native';
 
-import { Button, Text } from '@repo/ui';
+import { LocateFixed } from 'lucide-react-native';
 
-import type { Location } from '../types';
-import { useMyLocation, type MyLocationStatus } from '../useMyLocation';
+import { Icon, Text, colors } from '@repo/ui';
 
-import { useStyles } from './UseMyLocation.styles';
+import type { Location } from '../../types';
+import { useMyLocation, type MyLocationStatus } from '../../useMyLocation';
+
+import { useStyles } from './use-my-location.styles';
 
 // What the user reads for each outcome. null means nothing to say.
 export function describeStatus(status: MyLocationStatus): string | null {
@@ -34,21 +36,34 @@ export function UseMyLocation({ onFound }: UseMyLocationProps) {
   const { status, locate } = useMyLocation(onFound);
   const message = describeStatus(status);
 
+  const locating = status.kind === 'locating';
+
   return (
     <View style={styles.container}>
-      <Button
-        title="Use my location"
-        variant="outline"
-        size="sm"
-        loading={status.kind === 'locating'}
-        onPress={locate}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Use my location"
         accessibilityHint="Finds the nearest supported place to you"
-      />
+        accessibilityState={{ busy: locating, disabled: locating }}
+        disabled={locating}
+        onPress={locate}
+        style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
+        {locating ? (
+          <ActivityIndicator color={colors.primary} />
+        ) : (
+          <Icon icon={LocateFixed} color={colors.primary} />
+        )}
+        <View style={styles.texts}>
+          <Text variant="body" style={styles.title}>
+            Use my location
+          </Text>
+          <Text variant="caption" muted>
+            Finds the nearest place with climate data
+          </Text>
+        </View>
+      </Pressable>
       {message ? (
-        <Text
-          variant="caption"
-          style={styles.message}
-          accessibilityLiveRegion="polite">
+        <Text variant="caption" muted accessibilityLiveRegion="polite">
           {message}
         </Text>
       ) : null}

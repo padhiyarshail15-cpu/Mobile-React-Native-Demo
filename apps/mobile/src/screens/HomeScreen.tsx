@@ -9,12 +9,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { spacing } from '@repo/ui';
 import { ActionGrid } from '~/features/home/components/ActionGrid';
+import { HomeAppBar } from '~/features/home/components/HomeAppBar/HomeAppBar';
 import { HomeBackground } from '~/features/home/components/HomeBackground';
-import { HomeHero } from '~/features/home/components/HomeHero';
+import { HomeHero } from '~/features/home/components/HomeHero/HomeHero';
 import {
   WarmingCard,
   type WarmingCardState,
-} from '~/features/home/components/WarmingCard';
+} from '~/features/home/components/WarmingCard/WarmingCard';
 import { WarmingInfoSheet } from '~/features/home/components/WarmingInfoSheet';
 import { useSelectedLocationStore } from '~/features/locations/selectedLocationStore';
 import type { Location } from '~/features/locations/types';
@@ -94,11 +95,11 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
   return (
     <View style={styles.container}>
       <HomeBackground />
+      <HomeAppBar />
       <ScrollView
         contentContainerStyle={[
           styles.content,
           {
-            paddingTop: insets.top + spacing.lg,
             paddingLeft: insets.left + spacing.lg,
             paddingRight: insets.right + spacing.lg,
           },

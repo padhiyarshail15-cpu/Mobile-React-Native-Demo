@@ -2,53 +2,47 @@ import { Linking, View } from 'react-native';
 
 import { Card, Chip, Text } from '@repo/ui';
 
-import { formatDate } from '../format';
-import { dataSources, lastUpdated } from '../metricDetails';
-import type { VariableIndicator } from '../types';
-
-import { DetailRow } from './DetailRow';
-import { useStyles } from './DetailsTabs.styles';
+import { formatDate } from '../../format';
+import { dataSources } from '../../metricDetails';
+import type { HistoryVariableResult } from '../../types';
+import { DetailRow } from '../DetailRow';
+import { useStyles } from '../DetailsTabs.styles';
+import { RainCredit } from '../RainCredit/RainCredit';
 
 type DataSourceSectionProps = {
-  variables: VariableIndicator[];
+  results: HistoryVariableResult[];
 };
 
-// Who supplied the numbers and when ClimateLens last fetched them. The full source panel for
-// each variable stays on the Metrics tab.
-export function DataSourceSection({ variables }: DataSourceSectionProps) {
+// Who supplied the numbers and when ClimateLens last fetched them.
+export function DataSourceSection({ results }: DataSourceSectionProps) {
   const styles = useStyles();
-  const sources = dataSources(variables);
+  const hasRain = results.some(
+    ({ variable, available }) => variable === 'precipitation' && available
+  );
 
   return (
     <Card style={styles.card}>
-      <Text variant="heading">Data source</Text>
-      {sources.length === 0 ? (
-        <Text variant="caption" muted>
-          No source yet, because no data is stored for this place.
-        </Text>
-      ) : (
-        sources.map(source => (
-          <View key={`${source.name}|${source.url}`} style={styles.card}>
-            <Text variant="body">{source.name}</Text>
-            <Text variant="caption" muted>
-              {`${source.variables.join(', ')} · ${source.dataTypes.join(
-                ', '
-              )}`}
-            </Text>
-            <Chip
-              label="Open source documentation"
-              onPress={() => {
-                Linking.openURL(source.url);
-              }}
-              accessibilityHint="Opens the data source documentation in the browser"
-            />
-          </View>
-        ))
-      )}
-      <DetailRow
-        label="Last updated"
-        value={formatDate(lastUpdated(variables))}
-      />
+      <Text variant="heading">Data sources</Text>
+      {dataSources(results).map(source => (
+        <View key={`${source.name}|${source.url}`} style={styles.card}>
+          <Text variant="body">{source.name}</Text>
+          <Text variant="caption" muted>
+            {`${source.variables.join(', ')} · ${source.dataTypes.join(', ')}`}
+          </Text>
+          <DetailRow
+            label="Last updated"
+            value={formatDate(source.retrievedAt)}
+          />
+          <Chip
+            label={`Open ${source.name} website`}
+            onPress={() => {
+              Linking.openURL(source.url).catch(() => undefined);
+            }}
+            accessibilityHint="Opens the data source in the browser"
+          />
+        </View>
+      ))}
+      {hasRain ? <RainCredit /> : null}
     </Card>
   );
 }

@@ -9,21 +9,19 @@ export function useStyles() {
       backgroundColor: colors.background,
     },
     content: {
-      padding: spacing.lg,
+      paddingTop: spacing.sm,
       paddingBottom: spacing.xxl,
-      gap: spacing.md,
+      gap: spacing.sm,
     },
-    header: {
-      gap: spacing.md,
+    sections: {
+      gap: spacing.xl,
     },
-    sectionTitle: {
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      alignItems: 'center',
-      marginTop: spacing.sm,
+    resultsTitle: {
+      gap: spacing.sm,
     },
-    hint: {
-      color: colors.textMuted,
+    // Applied per section, because the Popular cards scroll from edge to edge.
+    padded: {
+      paddingHorizontal: spacing.lg,
     },
   });
 }

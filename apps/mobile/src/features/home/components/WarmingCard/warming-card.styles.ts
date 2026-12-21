@@ -123,6 +123,32 @@ export function useStyles() {
       lineHeight: 18,
       color: colors.onDark,
     },
+    placeholder: {
+      gap: spacing.md,
+    },
+    placeholderValues: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      marginTop: spacing.xs,
+    },
+    placeholderSmall: {
+      width: 96,
+      height: 58,
+      borderRadius: radius.md,
+      backgroundColor: 'rgba(255, 255, 255, 0.18)',
+    },
+    placeholderLarge: {
+      width: 128,
+      height: 80,
+      borderRadius: radius.md,
+      backgroundColor: 'rgba(255, 255, 255, 0.18)',
+    },
+    placeholderBadge: {
+      height: 50,
+      borderRadius: radius.pill,
+      backgroundColor: 'rgba(255, 255, 255, 0.18)',
+    },
     message: {
       gap: spacing.md,
       alignItems: 'flex-start',

@@ -16,12 +16,15 @@ export async function getNearestLocation(
   return location;
 }
 
+// The most the API returns at once. Its default of 20 would silently leave out some cities.
+const SEARCH_LIMIT = 50;
+
 export async function searchLocations(
   filters: LocationSearchFilters,
   signal?: AbortSignal
 ): Promise<Location[]> {
   const { data } = await apiGet<Location[]>('/locations/search', {
-    params: { q: filters.q, type: filters.type },
+    params: { q: filters.q, type: filters.type, limit: SEARCH_LIMIT },
     signal,
   });
   return data;
