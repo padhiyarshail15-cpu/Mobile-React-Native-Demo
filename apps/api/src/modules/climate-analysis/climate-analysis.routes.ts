@@ -8,6 +8,7 @@ import {
   timeseriesQuerySchema,
 } from './climate-analysis.schemas';
 import type { ClimateAnalysisService } from './climate-analysis.service';
+import { historyQuerySchema } from './history.schemas';
 
 export function createClimateRouter(service: ClimateAnalysisService): Router {
   const router = Router();
@@ -41,6 +42,13 @@ export function createClimateRouter(service: ClimateAnalysisService): Router {
   router.get('/warming', async (req, res) => {
     const { locationId } = parseInput(climateQuerySchema, req.query);
     const data = await service.warming(locationId);
+    res.json({ data, meta: {} });
+  });
+
+  // The History tab: yearly values, each compared with 1951-1980. Defaults to the last 10 full years.
+  router.get('/history', async (req, res) => {
+    const query = parseInput(historyQuerySchema, req.query);
+    const data = await service.history(query);
     res.json({ data, meta: {} });
   });
 

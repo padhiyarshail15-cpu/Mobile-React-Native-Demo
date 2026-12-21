@@ -1,7 +1,7 @@
 # NASA GISTEMP spike (2026-12-03): a 1951–1980 baseline for "how much warmer is it here?"
 
-The Home screen shows how much a place has warmed: the **1951–1980** average against **2011 to the last complete
-year**. NASA POWER, our main source, starts in 1981, so it cannot give 1951–1980. NASA's **GISTEMP v4** (GISS Surface
+The Home screen shows how much a place has warmed: the **1951–1980** average against **the last 10 full
+years** (the period moves forward each January; it was 2011 to the last full year until 2026-12). NASA POWER, our main source, starts in 1981, so it cannot give 1951–1980. NASA's **GISTEMP v4** (GISS Surface
 Temperature Analysis) can: its anomalies are measured against exactly 1951–1980. Everything below was read on the GISS
 site or measured in the files on 2026-12-03.
 

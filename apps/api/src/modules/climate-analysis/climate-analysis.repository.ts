@@ -1,4 +1,5 @@
 import type { Queryable } from '../../database/types';
+import { CRU_PROVIDER } from '../../providers/cru-ts/datasets';
 import {
   GISTEMP_GLOBAL_DATASET,
   GISTEMP_PROVIDER,
@@ -41,6 +42,14 @@ export interface ClimateAnalysisRepository {
   gistempObservations(locationId: number): Promise<GistempObservations>;
   // GISTEMP's global yearly anomalies (vs 1951-1980), its dataset row and when it was downloaded.
   globalAnomalies(): Promise<GlobalWarmingInput>;
+  // CRU TS rain for one place: the dataset row, the monthly totals and the download info.
+  cruObservations(locationId: number): Promise<CruObservations>;
+}
+
+export interface CruObservations {
+  datasets: Map<ClimateVariable, DatasetInfo>;
+  months: Map<ClimateVariable, MonthValue[]>;
+  retrieval: Map<ClimateVariable, RetrievalInfo>;
 }
 
 export interface GistempObservations {
@@ -346,6 +355,78 @@ export function createClimateAnalysisRepository(
             providerVersion: row.provider_version,
           });
         }
+      }
+
+      return { datasets, months, retrieval };
+    },
+
+    async cruObservations(locationId) {
+      const [datasetRows, monthRows, retrievalRows] = await Promise.all([
+        db.query<DatasetRow>(
+          `SELECT id, name, variable, unit, data_type, spatial_resolution,
+                  source_url, licence, attribution, limitations
+             FROM datasets
+            WHERE provider = $1`,
+          [CRU_PROVIDER]
+        ),
+        db.query<ObservationRow>(
+          `SELECT d.variable,
+                  EXTRACT(YEAR FROM o.period_start)::int  AS year,
+                  EXTRACT(MONTH FROM o.period_start)::int AS month,
+                  o.value
+             FROM climate_observations o
+             JOIN datasets d ON d.id = o.dataset_id
+            WHERE o.location_id = $1
+              AND o.granularity = 'month'
+              AND d.provider = $2
+            ORDER BY d.variable, o.period_start`,
+          [locationId, CRU_PROVIDER]
+        ),
+        db.query<RetrievalRow>(
+          `SELECT d.variable,
+                  max(o.retrieved_at)     AS retrieved_at,
+                  max(o.provider_version) AS provider_version
+             FROM climate_observations o
+             JOIN datasets d ON d.id = o.dataset_id
+            WHERE o.location_id = $1 AND d.provider = $2
+            GROUP BY d.variable`,
+          [locationId, CRU_PROVIDER]
+        ),
+      ]);
+
+      const datasets = new Map<ClimateVariable, DatasetInfo>();
+      for (const row of datasetRows.rows) {
+        datasets.set(row.variable, {
+          id: Number(row.id),
+          name: row.name,
+          variable: row.variable,
+          unit: row.unit,
+          dataType: row.data_type,
+          spatialResolution: row.spatial_resolution,
+          sourceUrl: row.source_url,
+          licence: row.licence,
+          attribution: row.attribution,
+          limitations: row.limitations,
+        });
+      }
+
+      const months = new Map<ClimateVariable, MonthValue[]>();
+      for (const row of monthRows.rows) {
+        const list = months.get(row.variable) ?? [];
+        list.push({
+          year: row.year,
+          month: row.month,
+          value: row.value === null ? null : Number(row.value),
+        });
+        months.set(row.variable, list);
+      }
+
+      const retrieval = new Map<ClimateVariable, RetrievalInfo>();
+      for (const row of retrievalRows.rows) {
+        retrieval.set(row.variable, {
+          retrievedAt: row.retrieved_at,
+          providerVersion: row.provider_version,
+        });
       }
 
       return { datasets, months, retrieval };

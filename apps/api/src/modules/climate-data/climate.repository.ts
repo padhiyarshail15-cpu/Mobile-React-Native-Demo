@@ -8,6 +8,7 @@ import {
   type NasaPowerVariable,
 } from '../../providers/nasa-power/datasets';
 import type { MonthlyObservation } from '../../providers/nasa-power/normalise';
+import { ERA5_PROVIDER } from '../../providers/open-meteo-era5/datasets';
 
 export interface IngestLocation {
   id: number;
@@ -124,6 +125,22 @@ export async function listIngestLocations(
     lat: Number(row.lat),
     lon: Number(row.lon),
   }));
+}
+
+// The newest month with a real ERA5 value for each location, as 'YYYY-MM-01'. A location that is
+// missing from the map has nothing stored yet.
+export async function latestEra5Months(
+  db: Queryable
+): Promise<Map<number, string>> {
+  const { rows } = await db.query<{ location_id: string; latest: string }>(
+    `SELECT o.location_id, to_char(max(o.period_start), 'YYYY-MM-DD') AS latest
+       FROM climate_observations o
+       JOIN datasets d ON d.id = o.dataset_id
+      WHERE d.provider = $1 AND o.value IS NOT NULL
+      GROUP BY o.location_id`,
+    [ERA5_PROVIDER]
+  );
+  return new Map(rows.map(row => [Number(row.location_id), row.latest]));
 }
 
 // True when this location was ingested within the last `hours` hours (used by --resume).

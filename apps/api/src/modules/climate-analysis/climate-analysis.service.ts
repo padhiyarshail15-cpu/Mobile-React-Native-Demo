@@ -2,19 +2,23 @@ import { AppError } from '../../middleware/AppError';
 import { NASA_POWER_START_YEAR } from '../../providers/nasa-power/datasets';
 
 import { BASELINE_END_YEAR, BASELINE_START_YEAR } from './analysis';
+import type { MonthValue } from './analysis.types';
 import type { ClimateAnalysisRepository } from './climate-analysis.repository';
 import type { CompareBody, TimeseriesQuery } from './climate-analysis.schemas';
 import { compareSeries } from './compare';
 import type { ClimateComparison } from './compare.types';
 import { buildGlobalWarming } from './global-warming';
 import type { GlobalWarming } from './global-warming.types';
+import { buildHistory, type HistoryInput, type MonthlySource } from './history';
+import type { HistoryQuery } from './history.schemas';
+import type { ClimateHistory, PowerHistoryVariable } from './history.types';
 import { buildIndicators, toSummary } from './indicators';
 import type { ClimateIndicators, ClimateSummary } from './indicators.types';
 import { buildMapMarkers } from './map-markers';
 import type { MapMarkers } from './map-markers.types';
 import { buildTimeseries } from './timeseries';
 import type { ClimateTimeseries } from './timeseries.types';
-import { buildWarming, RECENT_START_YEAR } from './warming';
+import { buildWarming, RECENT_YEARS } from './warming';
 import type { ClimateWarming } from './warming.types';
 
 // How many years /compare covers when the caller does not say.
@@ -32,12 +36,18 @@ export interface ClimateAnalysisService {
   mapMarkers(): Promise<MapMarkers>;
   warming(locationId: number): Promise<ClimateWarming>;
   globalWarming(): Promise<GlobalWarming>;
+  history(query: HistoryQuery): Promise<ClimateHistory>;
 }
 
 export function createClimateAnalysisService(
   repository: ClimateAnalysisRepository,
   now: () => Date = () => new Date()
 ): ClimateAnalysisService {
+  // The current year is not finished, so "recent" ends at the one before it.
+  function lastFullYear(): number {
+    return now().getUTCFullYear() - 1;
+  }
+
   async function load(locationId: number): Promise<ClimateIndicators> {
     const location = await repository.findLocation(locationId);
     if (!location) {
@@ -115,20 +125,24 @@ export function createClimateAnalysisService(
       throw new AppError(404, 'LOCATION_NOT_FOUND', 'Location not found');
     }
 
+    const to = lastFullYear();
+    const from = to - RECENT_YEARS + 1;
     const [gistemp, datasets, months, retrieval] = await Promise.all([
       repository.gistempObservations(locationId),
       repository.listDatasets(),
       repository.monthlyObservationsForVariable(
         locationId,
         'temperature',
-        RECENT_START_YEAR,
-        now().getUTCFullYear()
+        from,
+        to
       ),
       repository.retrievalInfo(locationId),
     ]);
 
     return buildWarming({
       location,
+      from,
+      to,
       gistemp,
       temperature: {
         dataset: datasets.find(d => d.variable === 'temperature'),
@@ -151,9 +165,76 @@ export function createClimateAnalysisService(
     return value;
   }
 
+  // The History tab: yearly values against each variable's baseline. Ends at the last full calendar year by default,
+  // because the current year is not finished and would always be a partial gap.
+  async function history(query: HistoryQuery): Promise<ClimateHistory> {
+    // By default the same years as the Home card.
+    const to = query.to ?? lastFullYear();
+    const from = query.from ?? to - RECENT_YEARS + 1;
+    resolveRange(from, to);
+
+    const location = await repository.findLocation(query.locationId);
+    if (!location) {
+      throw new AppError(404, 'LOCATION_NOT_FOUND', 'Location not found');
+    }
+
+    // The NASA POWER baseline is 1991–2020, so those years are loaded whatever range was asked for.
+    const powerMonths = (variable: PowerHistoryVariable) =>
+      repository.monthlyObservationsForVariable(
+        query.locationId,
+        variable,
+        NASA_POWER_START_YEAR,
+        Math.max(to, BASELINE_END_YEAR)
+      );
+    const [gistemp, rain, datasets, retrieval, humidity, wind, solar] =
+      await Promise.all([
+        repository.gistempObservations(query.locationId),
+        repository.cruObservations(query.locationId),
+        repository.listDatasets(),
+        repository.retrievalInfo(query.locationId),
+        powerMonths('humidity'),
+        powerMonths('wind'),
+        powerMonths('solar'),
+      ]);
+    const powerSource = (
+      variable: PowerHistoryVariable,
+      months: MonthValue[]
+    ): MonthlySource => ({
+      months,
+      retrieval: retrieval.get(variable),
+      dataset: datasets.find(d => d.variable === variable),
+    });
+
+    const input: HistoryInput = {
+      location,
+      recent: { from: lastFullYear() - RECENT_YEARS + 1, to: lastFullYear() },
+      from,
+      to,
+      gistemp: {
+        months: gistemp.months,
+        retrieval: gistemp.retrieval,
+        datasets: new Map(
+          gistemp.datasets.map(dataset => [dataset.grid, dataset])
+        ),
+      },
+      rain: {
+        months: rain.months.get('precipitation') ?? [],
+        retrieval: rain.retrieval.get('precipitation'),
+        dataset: rain.datasets.get('precipitation'),
+      },
+      power: {
+        humidity: powerSource('humidity', humidity),
+        wind: powerSource('wind', wind),
+        solar: powerSource('solar', solar),
+      },
+    };
+    return buildHistory(input);
+  }
+
   return {
     indicators: load,
     globalWarming,
+    history,
     async summary(locationId) {
       return toSummary(await load(locationId));
     },

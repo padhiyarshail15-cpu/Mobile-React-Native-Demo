@@ -49,6 +49,7 @@ function setup() {
       mapMarkers: jest.fn(),
       warming: jest.fn(),
       globalWarming: jest.fn(),
+      history: jest.fn(),
     },
   });
   return { repository, app };

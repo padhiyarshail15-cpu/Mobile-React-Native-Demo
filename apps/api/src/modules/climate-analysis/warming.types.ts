@@ -6,10 +6,10 @@ import type { DatasetInfo, Provenance } from './indicators.types';
 export type WarmingUnavailableReason =
   | 'no_data' // no GISTEMP anomalies stored for this place
   | 'baseline_incomplete' // fewer than MIN_BASELINE_YEARS complete years in 1951-1980, in both grids
-  | 'recent_incomplete'; // fewer than MIN_RECENT_YEARS complete years from 2011, in both grids
+  | 'recent_incomplete'; // fewer than MIN_RECENT_YEARS complete years in the last 10, in both grids
 
 export interface WarmingPeriod {
-  // "1951–1980", "2011–2025".
+  // "1951–1980", "2016–2025".
   label: string;
   startYear: number;
   endYear: number;
