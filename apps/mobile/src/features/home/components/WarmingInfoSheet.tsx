@@ -1,8 +1,11 @@
 import { Text } from '@repo/ui';
+import {
+  InfoSection,
+  InfoSheet,
+  InfoSource,
+} from '~/components/InfoSheet/InfoSheet';
 import { formatDate } from '~/features/climate/format';
 import type { ClimateWarming } from '~/features/warming/types';
-
-import { InfoSection, InfoSheet, InfoSource } from './InfoSheet';
 
 type WarmingInfoSheetProps = {
   warming: ClimateWarming;

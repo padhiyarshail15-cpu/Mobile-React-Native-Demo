@@ -4,7 +4,7 @@ import { Linking, Modal, Pressable, ScrollView, View } from 'react-native';
 
 import { Chip, Text } from '@repo/ui';
 
-import { useStyles } from './InfoSheet.styles';
+import { useStyles } from './info-sheet.styles';
 
 type InfoSheetProps = {
   title: string;

@@ -28,6 +28,16 @@ export function useStyles() {
       right: 0,
       width: '100%',
     },
+    ask: {
+      minHeight: 44,
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
+    askText: {
+      color: colors.mint,
+      fontFamily: fonts.semibold,
+      textDecorationLine: 'underline',
+    },
     topRow: {
       flexDirection: 'row',
       alignItems: 'center',

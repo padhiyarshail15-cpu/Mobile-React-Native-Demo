@@ -18,6 +18,7 @@ export function createHttpClient(baseURL: string): AxiosInstance {
 export const httpClient = createHttpClient(env.apiUrl);
 
 type Params = Record<string, string | number | undefined>;
+type Headers = Record<string, string>;
 
 // Transport only. Retrying, caching and loading state belong to React Query.
 // Every failure leaves here as an ApiError; every success as { data, meta }.
@@ -26,12 +27,17 @@ export async function apiGet<T, M = Record<string, unknown>>(
   options: {
     params?: Params;
     signal?: AbortSignal;
+    headers?: Headers;
     client?: AxiosInstance;
   } = {}
 ): Promise<ApiEnvelope<T, M>> {
-  const { params, signal, client = httpClient } = options;
+  const { params, signal, headers, client = httpClient } = options;
   try {
-    const response = await client.get<unknown>(path, { params, signal });
+    const response = await client.get<unknown>(path, {
+      params,
+      signal,
+      headers,
+    });
     return unwrapEnvelope<T, M>(response.data);
   } catch (error) {
     throw toApiError(error);
@@ -45,12 +51,16 @@ export async function apiPost<T, M = Record<string, unknown>>(
   body: unknown,
   options: {
     signal?: AbortSignal;
+    headers?: Headers;
     client?: AxiosInstance;
   } = {}
 ): Promise<ApiEnvelope<T, M>> {
-  const { signal, client = httpClient } = options;
+  const { signal, headers, client = httpClient } = options;
   try {
-    const response = await client.post<unknown>(path, body, { signal });
+    const response = await client.post<unknown>(path, body, {
+      signal,
+      headers,
+    });
     return unwrapEnvelope<T, M>(response.data);
   } catch (error) {
     throw toApiError(error);

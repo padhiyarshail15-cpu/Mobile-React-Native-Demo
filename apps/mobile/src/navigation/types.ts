@@ -5,7 +5,8 @@ import type { Location } from '~/features/locations/types';
 export type MainTabParamList = {
   Home: undefined;
   Explore: undefined;
-  AskAi: undefined;
+  // prefill: a question to put in the input, when opened from another screen.
+  AskAi: { prefill?: string } | undefined;
   Learn: undefined;
   Profile: undefined;
 };

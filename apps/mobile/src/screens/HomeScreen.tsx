@@ -8,6 +8,8 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { spacing } from '@repo/ui';
+import { FEATURES } from '~/config/features';
+import { dailyLifeQuestion } from '~/features/assistant/present';
 import { ActionGrid } from '~/features/home/components/ActionGrid';
 import { HomeAppBar } from '~/features/home/components/HomeAppBar/HomeAppBar';
 import { HomeBackground } from '~/features/home/components/HomeBackground';
@@ -85,7 +87,17 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
   } else {
     const display = presentWarming(warming.data);
     state = display
-      ? { kind: 'ready', display, onInfo: () => setLocalSheetOpen(true) }
+      ? {
+          kind: 'ready',
+          display,
+          onInfo: () => setLocalSheetOpen(true),
+          onAsk: FEATURES.assistant
+            ? () =>
+                navigation.navigate('AskAi', {
+                  prefill: dailyLifeQuestion(selected.name, display.change),
+                })
+            : undefined,
+        }
       : {
           kind: 'unavailable',
           message: warmingUnavailableMessage(warming.data.reason),

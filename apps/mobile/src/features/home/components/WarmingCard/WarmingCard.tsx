@@ -27,7 +27,13 @@ export type WarmingCardState =
   | { kind: 'loading' }
   | { kind: 'error'; message: string; onRetry: () => void }
   | { kind: 'unavailable'; message: string }
-  | { kind: 'ready'; display: WarmingDisplay; onInfo: () => void };
+  | {
+      kind: 'ready';
+      display: WarmingDisplay;
+      onInfo: () => void;
+      // Missing when the assistant is switched off.
+      onAsk?: () => void;
+    };
 
 type WarmingCardProps = {
   // "Bengaluru, Karnataka, IN"; null when nothing is chosen.
@@ -122,6 +128,16 @@ export function WarmingCard({
         state={state}
         onChangeLocation={onChangeLocation}
       />
+
+      {state.kind === 'ready' && state.onAsk ? (
+        <Pressable
+          style={styles.ask}
+          onPress={state.onAsk}
+          accessibilityRole="button"
+          accessibilityHint="Opens Ask AI with a question about this number">
+          <Text style={styles.askText}>Ask what this means for me</Text>
+        </Pressable>
+      ) : null}
     </View>
   );
 }

@@ -1,8 +1,12 @@
 import { Text } from '@repo/ui';
+import {
+  InfoLink,
+  InfoSection,
+  InfoSheet,
+  InfoSource,
+} from '~/components/InfoSheet/InfoSheet';
 import { formatDate } from '~/features/climate/format';
 import type { GlobalWarming } from '~/features/globalWarming/types';
-
-import { InfoLink, InfoSection, InfoSheet, InfoSource } from './InfoSheet';
 
 type GlobalWarmingInfoSheetProps = {
   global: GlobalWarming;

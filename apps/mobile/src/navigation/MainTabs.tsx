@@ -15,6 +15,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { colors, fonts, Icon, radius } from '@repo/ui';
 import type { IconGlyph } from '@repo/ui';
+import { FEATURES } from '~/config/features';
+import AskAiScreen from '~/screens/AskAiScreen';
 import ExploreScreen from '~/screens/ExploreScreen';
 import HomeScreen from '~/screens/HomeScreen';
 import PlaceholderScreen from '~/screens/PlaceholderScreen';
@@ -76,11 +78,19 @@ export default function MainTabs() {
         options={{ title: 'Explore', tabBarIcon: tabIcon(Compass) }}
         component={ExploreScreen}
       />
-      <Tab.Screen
-        name="AskAi"
-        options={{ title: 'Ask AI', tabBarIcon: tabIcon(MessageCircle) }}>
-        {() => <PlaceholderScreen title="Ask AI" />}
-      </Tab.Screen>
+      {FEATURES.assistant ? (
+        <Tab.Screen
+          name="AskAi"
+          options={{ title: 'Ask AI', tabBarIcon: tabIcon(MessageCircle) }}
+          component={AskAiScreen}
+        />
+      ) : (
+        <Tab.Screen
+          name="AskAi"
+          options={{ title: 'Ask AI', tabBarIcon: tabIcon(MessageCircle) }}>
+          {() => <PlaceholderScreen title="Ask AI" />}
+        </Tab.Screen>
+      )}
       <Tab.Screen
         name="Learn"
         options={{ title: 'Learn', tabBarIcon: tabIcon(BookOpen) }}>

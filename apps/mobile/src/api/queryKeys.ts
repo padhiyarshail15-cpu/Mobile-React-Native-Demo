@@ -28,6 +28,12 @@ export const queryKeys = {
     history: (params: HistoryParams) => ['climate', 'history', params] as const,
     globalWarming: () => ['climate', 'global-warming'] as const,
   },
+  assistant: {
+    all: ['assistant'] as const,
+    // The token decides whose quota it is.
+    quota: (deviceToken: string) =>
+      ['assistant', 'quota', deviceToken] as const,
+  },
   map: {
     markers: () => ['map', 'markers'] as const,
   },
