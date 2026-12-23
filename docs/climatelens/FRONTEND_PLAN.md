@@ -164,8 +164,8 @@ Shared `SourceBadge`/`DataTypeTag`/`ResolutionNote` components must show: source
 
 ### Week 6 — Ask Climate AI
 
-- **W6D3 Thu 24 Dec** — Chat UI (message list, input, typing/loading, error + retry), `assistantStore` (chat history only); each question is a `useMutation` and answers are not cached.
-- **W6D4 Fri 25 Dec** — Citation chips (tap → source sheet), limitations block, "insufficient evidence" rendering, suggested questions, tests.
+- **W6D3 Thu 24 Dec** — Chat UI (message list, input, typing/loading, error + retry), `assistantStore` (chat history only); each question is a `useMutation` and answers are not cached. _Built 2026-12-21 (`screens/AskAiScreen`, `features/assistant`, `store/assistant.store.ts`); the JS bundle builds, not yet tried on a simulator._
+- **W6D4 Fri 25 Dec** — Citation chips (tap → source sheet), limitations block, "insufficient evidence" rendering, suggested questions, tests. _Built 2026-12-21, plus an "Ask what this means for me" link on the Home warming card; `InfoSheet` moved to `components/`. Tests not written. Thumbs up/down not built._
 - **W6D5 Mon 28 Dec** — (buffer) run the eval questions in-app; fix rendering issues.
 
 ### Week 7 — Academy & actions

@@ -9,7 +9,7 @@ Budget: 2.5 h per working day. Dates: Tue 17 Nov 2026 → Mon 11 Jan 2027.
 RN app ──React Query + Axios──▶ Render Free (Express + TS) ──▶ Supabase Postgres (pooler)
                           │                         ▲
                           ├──▶ NASA POWER (ingestion/refresh only, not per request)
-                          └──▶ OpenAI (assistant only, after DB retrieval)
+                          └──▶ Claude API (assistant only; its tools read the DB through our services)
 ```
 
 - Provider data is **ingested into Postgres** for seed locations; API reads from DB (fast, no provider outage on user path, cache = the table + `retrieved_at`).
@@ -17,14 +17,14 @@ RN app ──React Query + Axios──▶ Render Free (Express + TS) ──▶ S
 
 ## 2. Stack & conventions
 
-Node 22 LTS target (dev machine has v26 — pin `engines`/`.nvmrc`), Express, TypeScript, Zod (backend validation only; response types live in `packages/shared`, types only), `pg` + plain SQL migrations (default; Drizzle optional), `pino` logging, `helmet`, `cors`, `express-rate-limit`, Jest + Supertest, `openai` SDK.
+Node 22 LTS target (dev machine has v26 — pin `engines`/`.nvmrc`), Express, TypeScript, Zod (backend validation only; response types live in `packages/shared`, types only), `pg` + plain SQL migrations (default; Drizzle optional), `pino` logging, `helmet`, `cors`, `express-rate-limit`, Jest + Supertest, `@anthropic-ai/sdk`.
 Structure:
 
 ```
 apps/api/src/
   server.ts  app.ts  config/env.ts (Zod-validated)
   modules/ locations/ climate-data/ climate-analysis/ assistant/ academy/ actions/
-  providers/ nasa-power/ (client, normalise, fixtures)   openai/
+  providers/ nasa-power/ (client, normalise, fixtures)   anthropic/
   middleware/ validate, errorHandler, rateLimit, requestId
   database/ pool.ts  migrations/  seeds/
 ```
@@ -79,10 +79,10 @@ Weather ≠ climate (no current-weather endpoint) · `dataType` always present �
 NODE_ENV=development
 PORT=4000
 DATABASE_URL=            # Supabase *pooler* (session mode) connection string
-OPENAI_API_KEY=          # backend only
-OPENAI_MODEL=gpt-4.1-mini
+ANTHROPIC_API_KEY=       # backend only
+ASSISTANT_MODEL=claude-haiku-5-5
 CORS_ORIGINS=
-RATE_LIMIT_ASK_PER_DAY=
+ASSISTANT_DAILY_LIMIT=30
 ```
 
 ## 7. Day-by-day (BE days only, 2.5 h each)
@@ -126,8 +126,8 @@ RATE_LIMIT_ASK_PER_DAY=
 
 ### Week 6 — Ask Climate AI
 
-- **W6D1 Tue 22 Dec** — Pipeline design: (1) validate/sanitise question (length, injection patterns), (2) structured-output call to extract `{locationId, variable, period, intent}` against allow-list, (3) DB retrieval, (4) context builder with numbered source IDs + limitations, (5) system prompt: distinguish weather/climate, reanalysis vs projection, cite only provided IDs, admit insufficiency, no attribution, **refuse projection/forecast/AQI/live-weather questions** (explain they are not in the loaded datasets).
-- **W6D2 Wed 23 Dec** — OpenAI call (`gpt-4.1-mini`, low temperature, JSON schema `{answer, citations[], limitations[], sufficientEvidence}`), **citation validator** (drop/reject IDs not retrieved), numeric-claim check (numbers in answer must appear in context, else flag), rate limit per IP/day, request size + timeout, safe errors, no key/log leakage; tests with mocked OpenAI.
+- **W6D1 Tue 22 Dec** — Tools over the existing services (`find_location`, `get_local_warming`, `get_history`, `compare_locations`, `get_global_warming`, `get_impact_notes`), a per-request source registry, sourced impact notes and a system prompt (weather vs climate, reanalysis vs projection, cite only issued IDs, no attribution, refuse forecast/AQI/live-weather questions, honest answer on human survival). _Replaces the separate intent-extraction call: the model picks the tools._ _Built 2026-12-21._ _Open item:_ the India monsoon note was checked only through search summaries; read the MoES chapter before a public release.
+- **W6D2 Wed 23 Dec** — Claude tool loop (`claude-haiku-5-5`, structured output `{answer, citationIds[], limitations[], sufficientEvidence, followUps[]}`), citation validator (drops IDs not issued), number check (numbers in the answer must appear in a tool result, else flagged), rate limit per IP/day, 30 s timeout, safe errors, questions never logged. _Built 2026-12-21._ Checked against the real database with a scripted model; **not yet run against the real Claude API** (no key). Errors are 500/501, not 503, because the app shows 503 as "server waking up". _Open items:_ set `ANTHROPIC_API_KEY` locally and on Render, set a spend limit, run the 15-question eval.
 - **W6D5 Mon 28 Dec** — (buffer) evaluation set (15 Q: supported, unsupported location, no data, projection request, "was this flood caused by climate change?", prompt-injection); record results in `docs/`.
 
 ### Week 7
@@ -136,19 +136,19 @@ RATE_LIMIT_ASK_PER_DAY=
 
 ### Week 8
 
-- **W8D1 Tue 5 Jan** — Security/readiness: helmet, strict CORS, rate limits, payload limits, dependency audit, secrets scan, RLS verification, structured logs w/o PII, graceful shutdown, Render config, keep-warm note; integration test suite run.
+- **W8D1 Tue 5 Jan** — Security/readiness: helmet, strict CORS, rate limits, payload limits, dependency audit, secrets scan, RLS verification, structured logs w/o PII, graceful shutdown, Render config, keep-warm note; integration test suite run. _Ask AI part done early on 2026-12-22: signed device tokens tied to the phone's own id (Keychain UUID / ANDROID_ID, stored as an HMAC), 10 questions per phone per 24 h in Postgres, no IP limits (removed in migration 010), 4 kB body limit, input cleaning, off switch (see ASK_AI_PLAN.md)._
 - **W8D4/D5** — Support FE E2E; finalise `docs/` API reference + known limitations.
 
 ## 8. Testing
 
-Unit (normaliser, analysis, compatibility, citation validator) · integration with Supertest + test DB/transaction · provider fixtures (no live network in CI) · mocked OpenAI. Run `yarn workspace api test`, `lint`, `tsc` before each commit; add `api` job to Jenkinsfile/lefthook.
+Unit (normaliser, analysis, compatibility, citation validator) · integration with Supertest + test DB/transaction · provider fixtures (no live network in CI) · mocked Claude API. Run `yarn workspace api test`, `lint`, `tsc` before each commit; add `api` job to Jenkinsfile/lefthook.
 
 ## 9. Risks
 
-| Risk                                                    | Mitigation                                                                       |
-| ------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| NASA POWER coverage/rate/format differs from assumption | W3D1 spike; mock adapter fallback; ingest offline                                |
-| Supabase IPv6 vs Render IPv4                            | Use pooler URL (verified W2D1)                                                   |
-| Free-tier sleep/pause                                   | Cold-start UX on FE; keep-warm; Supabase pause awareness                         |
-| AI hallucination / cost                                 | Structured retrieval, citation validator, low temp, rate limit, OpenAI spend cap |
-| Seed coordinates wrong                                  | Use a verified gazetteer; document source                                        |
+| Risk                                                    | Mitigation                                                                                     |
+| ------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| NASA POWER coverage/rate/format differs from assumption | W3D1 spike; mock adapter fallback; ingest offline                                              |
+| Supabase IPv6 vs Render IPv4                            | Use pooler URL (verified W2D1)                                                                 |
+| Free-tier sleep/pause                                   | Cold-start UX on FE; keep-warm; Supabase pause awareness                                       |
+| AI hallucination / cost                                 | Structured retrieval, citation validator, number check, rate limit, Claude Console spend limit |
+| Seed coordinates wrong                                  | Use a verified gazetteer; document source                                                      |

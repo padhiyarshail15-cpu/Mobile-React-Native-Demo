@@ -17,7 +17,7 @@ packages/shared  NEW TS types for the API contract (types only; Zod is backend-o
 docs/climatelens plans, API contract, data-source notes
 ```
 
-Stack (unchanged from PDFs): RN CLI + TS, React Navigation, Axios + React Query (all API calls) + Zustand (client state), Express + Zod, Supabase Postgres, Render Free, NASA POWER, OpenAI `gpt-4.1-mini` (backend only).
+Stack (unchanged from PDFs): RN CLI + TS, React Navigation, Axios + React Query (all API calls) + Zustand (client state), Express + Zod, Supabase Postgres, Render Free, NASA POWER, Claude `claude-haiku-5-5` through `@anthropic-ai/sdk` (backend only; changed from OpenAI on 2026-12-21).
 
 ## 2. Requirement review — corrections & suggestions
 
@@ -32,14 +32,14 @@ Stack (unchanged from PDFs): RN CLI + TS, React Navigation, Axios + React Query 
 | C5  | Supabase connection                                                 | Render Free is IPv4-only; Supabase _direct_ DB host is IPv6. Use the **Supabase pooler (session mode) connection string** in `DATABASE_URL`.                                                                                                                               |
 | C6  | "Projection" data type in labels                                    | No projection dataset in MVP. Keep the enum (`observed/reanalysis/projection`) in the schema but only `reanalysis` is produced. Do not build projection UI.                                                                                                                |
 | C7  | "user-related app data" in Supabase                                 | No auth/user data in MVP. Enable **RLS on all tables with no public policies**; only the backend connects (never ship Supabase keys in the app).                                                                                                                           |
-| C8  | Cost table vs. summary (₹14–₹680 vs "₹100–450")                     | Not a contradiction but note: 500 AI questions ≈ ₹68. Set a **hard monthly cap in OpenAI dashboard + per-IP/day rate limit** rather than trusting the estimate.                                                                                                            |
+| C8  | Cost table vs. summary (₹14–₹680 vs "₹100–450")                     | Not a contradiction but note: 500 AI questions ≈ ₹68. Set a **hard monthly cap in Claude Console + per-IP/day rate limit** rather than trusting the estimate.                                                                                                              |
 | C9  | Week 8 "stable iOS beta builds"                                     | TestFlight needs the $99 Apple account (you chose to defer). Define M7 as **Android APK + iOS simulator/own-device builds via existing Fastlane**, not store distribution.                                                                                                 |
 
 ### Suggestions (scope & risk)
 
 1. **Cold starts**: Render Free sleeps (~15 min idle, 30–60 s wake) and Supabase Free pauses after ~1 week idle. Mobile needs a 60 s timeout, retry and a "waking server…" state; add a keep-warm ping before demos.
 2. **Seed 30–50 locations only** (major Indian cities + all state capitals + ~10 global). Pre-fetch and store their NASA POWER monthly data in Postgres → fast, cacheable, offline-from-provider, and the AI retrieves from the DB (no live provider call per question).
-3. **AI = structured retrieval, not vector RAG.** Flow: validate → extract {location, variable, period} with structured output → query DB → build context with provenance IDs → answer must return `citations[]` that are validated to be subset of retrieved source IDs. No vector DB in MVP.
+3. **AI = structured retrieval, not vector RAG.** Flow: validate → the model calls typed tools that wrap the existing climate services → each result gets a source ID → answer returns `citationIds` that are checked against the IDs issued in that request. Curated impact notes are cited the same way. No vector DB in MVP.
 4. **Dashboard = climate, not weather.** No "today's temperature". Show annual mean, trend (°C/decade, computed by us and labelled as such), anomaly vs a stated baseline (e.g. 1991–2020).
 5. **Map**: `react-native-maps` needs a Google Maps API key on Android. Fallback if blocked: OSM `UrlTile` or a tappable location list. Keep to markers only.
 6. **Chart library**: RN 0.88 (new arch) compatibility must be spiked first (W4D2). Candidate: `react-native-gifted-charts` (SVG). Fallback: small custom `react-native-svg` line chart.
@@ -121,8 +121,8 @@ Each working week runs **Tue–Mon** (Tue, Wed, Thu, Fri, Mon). Mon = buffer/ver
 | W5D3  | Thu 17 Dec  | FE      | Map setup (iOS/Android, API key), colour-coded temperature markers + legend. **Built, then deferred (switched off 2026-12-03): see `future/climate-map.md`**                                              |
 | W5D4  | Fri 18 Dec  | FE      | Map → location detail, resolution disclosure, tests. **Deferred with the map**                                                                                                                            |
 | W5D5  | Mon 21 Dec  | Buffer  | **M4** (comparison only; the map is deferred)                                                                                                                                                             |
-| W6D1  | Tue 22 Dec  | BE      | Assistant design: intent extraction, retrieval, context + provenance IDs, system prompt                                                                                                                   |
-| W6D2  | Wed 23 Dec  | BE      | OpenAI call, response schema, citation validator, rate limit + budget cap, mocked tests                                                                                                                   |
+| W6D1  | Tue 22 Dec  | BE      | Assistant design: tools over existing services, source IDs, impact notes, system prompt                                                                                                                   |
+| W6D2  | Wed 23 Dec  | BE      | Claude tool loop, response schema, citation validator, rate limit + budget cap, mocked tests                                                                                                              |
 | W6D3  | Thu 24 Dec  | FE      | Chat UI + input + loading/error                                                                                                                                                                           |
 | W6D4  | Fri 25 Dec  | FE      | Citation chips, limitations block, suggested questions, tests                                                                                                                                             |
 | W6D5  | Mon 28 Dec  | Buffer  | 15-question eval set (supported / unsupported / attribution traps); **M5**                                                                                                                                |
@@ -146,7 +146,7 @@ Each working week runs **Tue–Mon** (Tue, Wed, Thu, Fri, Mon). Mon = buffer/ver
 ## 5. Open items / dependencies on you
 
 - Design images received and reviewed (see 2b). Splash/icon/onboarding are produced in Week 8.
-- Create accounts: Supabase, Render, OpenAI (with spend cap), Google Maps key (W5).
+- Create accounts: Supabase, Render, Claude Console (with spend cap), Google Maps key (W5).
 - Confirm tool choices when we reach them: SQL migrations via `node-pg-migrate`/plain SQL (default) vs Drizzle.
 
 ## 6. Todos (tracked in SQL)
