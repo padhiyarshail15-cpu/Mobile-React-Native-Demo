@@ -6,6 +6,7 @@ import pinoHttp from 'pino-http';
 import type { Logger } from './config/logger';
 import { redactUrl } from './config/redactUrl';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler';
+import type { AssistantAvailability } from './modules/assistant/assistant.routes';
 import type { ClimateAnalysisService } from './modules/climate-analysis/climate-analysis.service';
 import type { LocationsService } from './modules/locations/locations.service';
 import { createApiRouter } from './routes';
@@ -15,6 +16,7 @@ export interface AppOptions {
   logger: Logger;
   locations: LocationsService;
   climate: ClimateAnalysisService;
+  assistant?: AssistantAvailability;
 }
 
 export function createApp({
@@ -22,6 +24,7 @@ export function createApp({
   logger,
   locations,
   climate,
+  assistant,
 }: AppOptions): express.Express {
   const app = express();
 
@@ -40,9 +43,19 @@ export function createApp({
       },
     })
   );
+  // Ask AI requests are tiny; a small limit stops large bodies before they cost anything.
+  // It runs first, so the general parser below finds the body already read and skips it.
+  app.use('/api/v1/assistant', express.json({ limit: '4kb' }));
   app.use(express.json({ limit: '100kb' }));
 
-  app.use('/api/v1', createApiRouter({ locations, climate }));
+  app.use(
+    '/api/v1',
+    createApiRouter({
+      locations,
+      climate,
+      assistant,
+    })
+  );
 
   app.use(notFoundHandler);
   app.use(errorHandler);
