@@ -136,7 +136,7 @@ ASSISTANT_DAILY_LIMIT=30
 
 ### Week 8
 
-- **W8D1 Tue 5 Jan** — Security/readiness: helmet, strict CORS, rate limits, payload limits, dependency audit, secrets scan, RLS verification, structured logs w/o PII, graceful shutdown, Render config, keep-warm note; integration test suite run. _Ask AI part done early on 2026-12-22: signed device tokens tied to the phone's own id (Keychain UUID / ANDROID_ID, stored as an HMAC), 10 questions per phone per 24 h in Postgres, no IP limits (removed in migration 010), 4 kB body limit, input cleaning, off switch (see ASK_AI_PLAN.md)._
+- **W8D1 Tue 5 Jan** — Security/readiness: helmet, strict CORS, rate limits, payload limits, dependency audit, secrets scan, RLS verification, structured logs w/o PII, graceful shutdown, Render config, keep-warm note; integration test suite run. _Ask AI part done early on 2026-12-22: signed device tokens tied to the phone's own id (Keychain UUID / ANDROID_ID, stored as an HMAC), 10 questions per phone per 24 h in Postgres, no IP limits (removed in migration 010), 4 kB body limit, input cleaning, off switch (see ASK_AI_PLAN.md)._ _Still to do before the public release: check Supabase's TLS certificate, see [future/db-certificate-check.md](./future/db-certificate-check.md)._
 - **W8D4/D5** — Support FE E2E; finalise `docs/` API reference + known limitations.
 
 ## 8. Testing
