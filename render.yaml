@@ -35,3 +35,7 @@ services:
       # Never put the real value in this file.
       - key: DATABASE_URL
         sync: false
+      # Ask AI secrets (ANTHROPIC_API_KEY, ASSISTANT_DEVICE_SECRET) and NODE_ENV=production live in this
+      # environment group, created in the Render Dashboard. Only its name is here, never its values.
+      # A key set above on the service wins over the same key in the group.
+      - fromGroup: climatelens-api-production
